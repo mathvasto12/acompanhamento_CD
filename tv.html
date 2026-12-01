@@ -114,6 +114,8 @@ body.empty.tv .wrap{height:auto}
 .wave .t{align-items:baseline;gap:8px}
 .wave .sched{display:inline-flex;gap:10px;font-size:11px;color:var(--muted);white-space:nowrap}
 .wave .sched b{color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}
+.wave .wan{font-size:11.5px;font-weight:700;color:var(--good-ink);margin:-2px 0 4px}
+body.tv .wave .wan{font-size:clamp(11px,.85vw,14px)}
 .wave .qty{display:flex;gap:18px;margin-top:9px}
 .wave .qty small{display:block;font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
 .wave .qty b{font:800 18px Manrope,sans-serif;letter-spacing:-.3px;font-variant-numeric:tabular-nums}
@@ -792,7 +794,7 @@ function antecView(d){
   if (!d.stores.some(s => s.an)) return d;
   return {...d, stores: d.stores.map(s => { const f = s.an && ANF.get(s.c); if (!f) return s;
     const rl = f.rl || f.sdx || f.ts;
-    return {...s, st:'exp', sit:undefined, ts:f.ts, t:f.t, fx:f.ts, lx:f.ts, bl:f.sdx || f.ts, rl, rlx:rl, pk:true, pkt:f.ts, pkp:100, cs:f.ts}; })};
+    return {...s, st:'exp', sit:undefined, ts:f.ts, t:f.t, fx:f.ts, lx:f.ts, bl:f.sdx || f.ts, rl, rlx:rl, pk:true, pkt:f.ts, pkp:100, cs:f.ts, ...(f.pc != null ? {pc:f.pc, sk:f.sk, pq:f.pq} : {})}; })};
 }
 const anTxt = s => dm(s.an) + ' ' + s.an.slice(11,16);
 function sitText(s, live){
@@ -945,25 +947,25 @@ function render(){
 
   // wave cards
   const card = (title, sub, ws, cls) => {
-    const A = waveAgg(ws), we = ws.filter(s => s.st === 'exp'), wp = ws.filter(s => s.st === 'proc'), n = ws.length || 1;
+    const A = waveAgg(ws), we = ws.filter(s => s.st === 'exp'), wp = ws.filter(s => s.st === 'proc'), n = ws.length || 1, na = ws.filter(s => s.an).length;
     return `<div class="wave ${cls}">
       <div class="t"><b>${title}</b><span>${sub}</span></div>
-      <div class="n">${we.length}<span> de ${ws.length} expedidas</span></div>
-      <div class="bar" title="${we.length} expedidas, ${wp.length} em processo">${we.length ? `<i style="width:${100*we.length/n}%;background:var(--good)"></i>` : ''}${wp.length ? `<i style="width:${100*wp.length/n}%;background:var(--warn)"></i>` : ''}</div>
+      <div class="n">${we.length}<span> de ${ws.length} expedidas</span></div>${na ? `<div class="wan" title="Pedidos expedidos antes do dia do plano: contam como expedidas">↑ inclui ${na} antecipada${na > 1 ? 's' : ''}</div>` : ''}
+      <div class="bar" title="${we.length} expedidas${na ? ` (${na} antecipadas)` : ''}, ${wp.length} em processo">${we.length ? `<i style="width:${100*we.length/n}%;background:var(--good)"></i>` : ''}${wp.length ? `<i style="width:${100*wp.length/n}%;background:var(--warn)"></i>` : ''}</div>
       <div class="qty"><div><small>Peças</small><b>${A.pc == null ? '—' : nf(A.pc)}</b></div><div><small>SKUs</small><b>${A.sk == null ? '—' : nf(A.sk)}</b></div></div>
       <div class="tm"><span class="ini" title="Início real: primeira liberação de pedido">${IC_START}${A.ini ? dm(A.ini) + ' ' + A.ini.slice(11,16) : '—'}</span><span class="fim" title="Fim real: última expedição, quando todas as lojas foram expedidas">${IC_END}${A.fim ? dm(A.fim) + ' ' + A.fim.slice(11,16) : (ws.length ? 'em aberto' : '—')}</span></div>
     </div>`;
   };
   const schedTxt = w => { const S = schedFor(d.d, w); return S.rel || S.fim ? `<span title="Release (Outbound Control Desk) ${S.rel || '—'} · Término da separação ${S.fim || '—'}">${S.rel || '—'}–${S.fim || '—'}</span>` : '<span>a definir</span>'; };
-  const WL = WLIST(), cols = [];
+  const WL = WLIST(), cols = [], dv = antecView(d);
   $('waves').innerHTML = WL.map(w => {
-    const ws = d.stores.filter(s => s.o === w), planned = planDay(d.d).some(p => p.o === w);
+    const ws = dv.stores.filter(s => s.o === w), planned = planDay(d.d).some(p => p.o === w);
     if (!planned) return `<div class="wave w-empty ${wave && wave !== w ? 'dim' : ''}" title="${w === 5 ? 'Onda 5 em implantação (nova jornada sem sábado): ainda sem lojas no cronograma.' : 'Sem lojas no cronograma deste dia.'}"><div class="t"><b>Onda ${w}</b><span>${w === 5 ? 'em implantação' : 'sem lojas'}</span></div>
       <div class="n">0<span> de 0 expedidas</span></div><div class="bar"></div>
       <div class="qty"><div><small>Peças</small><b>—</b></div><div><small>SKUs</small><b>—</b></div></div>
       <div class="tm"><span class="ini">${IC_START}—</span><span class="fim">${IC_END}—</span></div></div>`;
     return card('Onda ' + w, schedTxt(w), ws, wave && wave !== w ? 'dim' : '');
-  }).join('') + (d.stores.length || !d.fora.length ? card('Total do dia', 'lojas do plano', d.stores, 'total' + (wave ? ' dim' : ''))
+  }).join('') + (d.stores.length || !d.fora.length ? card('Total do dia', 'lojas do plano', dv.stores, 'total' + (wave ? ' dim' : ''))
     : card('Total do dia', 'sem plano', d.fora.map(f => ({...f, st:'exp', fx:f.ts})), 'total'));
   $('waves').style.gridTemplateColumns = innerWidth > 1180 || inTv() ? `repeat(${WL.length + 1}, minmax(0, 1fr))` : '';
 
