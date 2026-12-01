@@ -114,6 +114,7 @@ body.empty.tv .wrap{height:auto}
 .wave .t{align-items:baseline;gap:8px}
 .wave .sched{display:inline-flex;gap:10px;font-size:11px;color:var(--muted);white-space:nowrap}
 .wave .sched b{color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}
+.cv-an{color:var(--good-ink);font-weight:700}
 .wave .wan{font-size:11.5px;font-weight:700;color:var(--good-ink);margin:-2px 0 4px}
 body.tv .wave .wan{font-size:clamp(11px,.85vw,14px)}
 .wave .qty{display:flex;gap:18px;margin-top:9px}
@@ -2269,13 +2270,29 @@ function renderOps(d0){
       if (off.length) ex.push(['warn', tag, `Loja ${s.c} – ${s.n}: ${off.length} pallet(s) fora da lane prevista (${[...new Set(off.map(p => p.loc))].join(', ')}; prevista LN${String(s.l).padStart(2,'0')})`]);
       if (v.cvy && fim && at > fim) ex.push(['warn', tag, `Loja ${s.c} – ${s.n}: ${v.cvy} caixa(s) ainda na esteira (término da separação ${S.fim})`]);
     }); }
-  if (d.fora.length) ex.push(['info', 'Fora', `${d.fora.length} loja(s) expedida(s) fora do plano`]);
+  { // antecipação: lojas do plano do dia que já tinham saído antes
+    const A = d.stores.filter(s => s.an && fw(s.o));
+    if (A.length) { const q = A.reduce((t, s) => t + (s.pq || s.pc || 0), 0);
+      ex.push(['info', 'Antecipada', `${A.length} loja(s) do plano expedida(s) antes, em ${[...new Set(A.map(s => dm(s.an)))].join(', ')}${q ? ` · ${nf(Math.round(q))} peças separadas` : ''}`]); }
+  }
+  if (d.fora.length) { // lojas fora do plano do dia, por tipo
+    const FC = foraClass(iDay), G = {};
+    d.fora.forEach(f => { const v = FC.get(f.c) || {k:'unk'}; const g = G[v.k] ||= {n:0, q:0, nx:new Set()}; g.n++; g.q += f.pq || 0; if (v.n) g.nx.add(v.n); if (v.p && v.k === 'atras') g.nx.add(v.p); });
+    const pq = g => g.q ? ` · ${nf(Math.round(g.q))} peças` : '';
+    const dl = g => [...g.nx].sort().map(x => `${WDN[wdOf(x)]} ${dm(x)}`).join(', ');
+    if (G.antec) ex.push(['info', 'Fora', `${G.antec.n} loja(s) antecipada(s) do plano de ${dl(G.antec)}${pq(G.antec)} separadas`]);
+    if (G.atras) ex.push(['info', 'Fora', `${G.atras.n} loja(s) atrasada(s) do plano de ${dl(G.atras)}${pq(G.atras)}`]);
+    if (G.extra) ex.push(['info', 'Fora', `${G.extra.n} pedido(s) extra(s) de lojas já atendidas${pq(G.extra)}`]);
+    if (G.crono) ex.push(['info', 'Fora', `${G.crono.n} loja(s) fora do cronograma${pq(G.crono)}`]);
+    if (G.unk) ex.push(['info', 'Fora', `${G.unk.n} loja(s) expedida(s) fora do plano (sem dados para classificar)${pq(G.unk)}`]);
+  }
   const rank = {bad:0, warn:1, info:2}; ex.sort((a, b) => rank[a[0]] - rank[b[0]]);
   REP.exc = sat ? [] : ex.slice();
   const MAX = inTv() ? 9 : 12;
+  const exInf = ex.filter(x => x[0] === 'info'), exShow = ex.filter(x => x[0] !== 'info').slice(0, Math.max(0, MAX - exInf.length)).concat(exInf); // antecipação e fora do plano sempre visíveis
   $('excAside').textContent = ex.length ? `${ex.filter(x => x[0] === 'bad').length} crítica(s) · ${ex.filter(x => x[0] === 'warn').length} atenção` : '';
   $('exc').innerHTML = sat ? '<div class="empty-msg">Sem cronograma neste dia.</div>' : !ex.length ? '<div class="empty-msg">Nenhuma pendência, atraso ou risco no momento.</div>' :
-    `<ul class="exl">${ex.slice(0, MAX).map(x => `<li class="lv-${x[0]}"><i class="dot"></i><span class="xtag">${esc(x[1])}</span><span>${esc(x[2])}</span></li>`).join('')}</ul>${ex.length > MAX ? `<div class="foot">+ ${ex.length - MAX} outra(s)</div>` : ''}<div class="foot">Situação até ${tShort(ref, D)}${d.today ? ' (últimos dados da base)' : ''}.</div>`;
+    `<ul class="exl">${exShow.map(x => `<li class="lv-${x[0]}"><i class="dot"></i><span class="xtag">${esc(x[1])}</span><span>${esc(x[2])}</span></li>`).join('')}</ul>${ex.length > exShow.length ? `<div class="foot">+ ${ex.length - exShow.length} outra(s)</div>` : ''}<div class="foot">Situação até ${tShort(ref, D)}${d.today ? ' (últimos dados da base)' : ''}.</div>`;
   renderCons(d, ref);
   // ---- performance das rotas
   const IC = c => `<span class="ic-${c}">${c === 'ok' ? '✓' : c === 'bad' ? '!' : c === 'warn' ? '●' : '–'}</span>`;
@@ -2382,7 +2399,10 @@ function renderCurve(d, ref){
     g += `<rect x="${X(t)}" y="${m.t}" width="${iw * 30 / (20 * 60)}" height="${ih}" fill="transparent" data-tip="${new Date(t).toISOString().slice(11,16)} · realizado ${r && t <= tEnd ? nf(Math.round(r[1])) : '—'} · meta ${gl ? nf(Math.round(gl[1])) : '—'} peças"/>`; }
   g += '</svg>';
   const lastR = real.length ? real[real.length-1][1] : 0, metaNow = metaAt(tEnd);
-  g += `<div class="cv-lg"><span><svg width="22" height="6"><line x1="0" x2="22" y1="3" y2="3" stroke="${cR}" stroke-width="3"/></svg>Realizado ${nf(Math.round(lastR))}</span><span><svg width="22" height="6"><line x1="0" x2="22" y1="3" y2="3" stroke="${cM}" stroke-width="2" stroke-dasharray="6 4"/></svg>Meta ${nf(Math.round(metaNow))} de ${nf(totP)}</span>${carry ? `<span>${nf(Math.round(carry))} peças separadas antes das 04h</span>` : ''}</div>`;
+  g += `<div class="cv-lg"><span><svg width="22" height="6"><line x1="0" x2="22" y1="3" y2="3" stroke="${cR}" stroke-width="3"/></svg>Realizado ${nf(Math.round(lastR))}</span><span><svg width="22" height="6"><line x1="0" x2="22" y1="3" y2="3" stroke="${cM}" stroke-width="2" stroke-dasharray="6 4"/></svg>Meta ${nf(Math.round(metaNow))} de ${nf(totP)}</span>${carry ? `<span>${nf(Math.round(carry))} peças separadas antes das 04h</span>` : ''}${(() => {
+    const A = d.stores.filter(s => s.an && (!wave || s.o === wave)); if (!A.length) return '';
+    const q = A.reduce((t, s) => t + (s.pq || s.pc || 0), 0), dias = [...new Set(A.map(s => dm(s.an)))].join(', ');
+    return `<span class="cv-an">↑ ${A.length} loja${A.length > 1 ? 's' : ''} antecipada${A.length > 1 ? 's' : ''} (expedida${A.length > 1 ? 's' : ''} em ${dias})${q ? ` · ${nf(Math.round(q))} peças separadas` : ''}</span>`; })()}</div>`;
   $('curve').innerHTML = `<div class="curve">${g}</div>`;
 }
 
