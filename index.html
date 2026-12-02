@@ -718,7 +718,7 @@ const TV_ONLY = /*__TV__*/false;
 const GH = true; // versão do site (GitHub Pages): lê e publica data.json
 const BASE = JSON.parse(document.getElementById('data').textContent);
 const STORE_KEY = 'acp-pedido-base';
-const SCHEMA = 11; // sobe quando o cálculo muda: bases importadas em versões antigas são descartadas
+const SCHEMA = 12; // sobe quando o cálculo muda: bases importadas em versões antigas são descartadas
 let STALE_IMPORT = false;
 const CRONO_KEY = 'acp-cronograma';
 let CRONO_SRC = null;
@@ -1417,7 +1417,7 @@ $('otdGo').onclick = async () => {
     s.addText('Acompanhamento de plano & OTD', {x:.55, y:.24, w:10.2, h:.45, fontFace:FONT, fontSize:20, bold:true, color:INK, isTextBox:true});
     s.addText(`${per} · CD Outbound`, {x:.55, y:.64, w:10.2, h:.28, fontFace:FONT, fontSize:11, color:INK2, isTextBox:true});
     const pct = plan ? Math.round(100 * ok / plan) : null;
-    const cards = [['Atendimento ao plano', pct == null ? '—' : pct + '%', plan ? `${ok} de ${plan} lojas do plano no dia correto` : 'sem plano no período', pct == null ? INK2 : pct >= 95 ? '1F8A4C' : pct >= 80 ? 'B7791F' : 'C0352C'],
+    const cards = [['Aderência ao plano', pct == null ? '—' : pct + '%', plan ? `${ok} de ${plan} lojas do plano no dia correto` : 'sem plano no período', pct == null ? INK2 : pct >= 95 ? '1F8A4C' : pct >= 80 ? 'B7791F' : 'C0352C'],
       ['Pedidos atrasados', String(sum('atras')), 'saíram depois do dia previsto', INK], ['Pedidos antecipados', String(sum('antec')), 'pedido do próximo dia do plano', INK],
       ['Total de pedidos realizados', String(sum('tot')), 'lojas expedidas no período', INK]];
     const cw = (12.33 - .2 * 3) / 4;
@@ -1444,6 +1444,7 @@ function prodDay(i){
   const d = DAYS[i], D = d.d; let q = 0;
   Object.values(d.cv || {}).forEach(a => a.forEach(([k, v]) => { if (k.slice(0,10) === D) q += v; }));
   (d.cvx || []).forEach(([k, v]) => { if (k.slice(0,10) === D) q += v; });
+  (d.cva || []).forEach(([k, v]) => { if (k.slice(0,10) === D) q += v; });
   return Math.round(q);
 }
 let wrSel = new Set();
@@ -1480,40 +1481,54 @@ $('wrGo').onclick = async () => {
       const a = DAYS[idx[0]].d, b = DAYS[idx[idx.length - 1]].d, pdays = rows.filter(r => r.plan).map(r => DAYS[r.i].wd);
       const per = 'P' + String(w.p).padStart(2,'0') + ' · WK' + w.wk;
       const s = pptx.addSlide(); s.background = {color:'FFFFFF'};
-      s.addText(`OUTBOUND – PRODUTIVIDADE e ATENDIMENTO vs PLANO · ${per}`, {x:.45, y:.3, w:12.4, h:.7, fontFace:FONT, fontSize:27, bold:true, color:INK, margin:0, isTextBox:true});
-      // key takeaway
-      const kt = `${nf(avgQ)} unidades separadas por dia de operação (${dm(prod.length ? prod[0].d.d : a)} a ${dm(prod.length ? prod[prod.length - 1].d.d : b)}, ${opDays} dia${opDays > 1 ? 's' : ''}). ` +
-        `Lojas atendidas: ${avgT}/dia${pct == null ? '.' : `; ${String(pct.toFixed(1)).replace('.', ',')}% do plano cumprido no dia correto (${ok} de ${plan} lojas planejadas de ${pdays[0] || ''} a ${pdays[pdays.length - 1] || ''})`}` +
-        `${pct == null ? '' : `, ${sum('antec')} antecipada(s) e ${sum('atras')} atrasada(s).`}`;
-      s.addShape(pptx.ShapeType.roundRect, {x:.45, y:1.1, w:12.43, h:.85, fill:{color:ORANGE}, line:{color:ORANGE}, rectRadius:.08});
-      s.addText([{text:'Key Takeaway:', options:{bold:true, underline:{style:'sng'}, color:'FFFFFF'}}, {text:' ' + kt, options:{bold:true, color:'1A1A1A'}}],
-        {x:.6, y:1.12, w:12.15, h:.81, fontFace:FONT, fontSize:15, valign:'middle', margin:0, isTextBox:true});
-      // painéis
-      const py = 2.12, ph = 4.65, pw = 6.12;
-      [.45, 6.76].forEach(x => s.addShape(pptx.ShapeType.rect, {x, y:py, w:pw, h:ph, fill:{color:'FFFFFF'}, line:{color:'BFBFBF', width:1}}));
-      s.addText('Produção total por dia', {x:.65, y:py + .15, w:pw - .4, h:.35, fontFace:FONT, fontSize:16, bold:true, color:INK, margin:0, isTextBox:true});
-      s.addText('Peças separadas no dia: pedidos do plano + fora do plano (antecipadas, atrasadas e extras)', {x:.65, y:py + .5, w:pw - .4, h:.28, fontFace:FONT, fontSize:10.5, color:INK2, margin:0, isTextBox:true});
+      const RED = 'D32F2F', CARD = 'F2F2F2', pc1 = x => String(x.toFixed(1)).replace('.', ',');
+      const fd = prod.length ? prod[0].d.d : a, ld = prod.length ? prod[prod.length - 1].d.d : b, totQ = prod.reduce((t, x) => t + x.q, 0);
+      const peak = prod.reduce((m, x) => !m || x.q > m.q ? x : m, null);
+      const kt = `${nf(avgQ)} peças separadas por dia de operação (${dm(fd)} a ${dm(ld)}, ${opDays} dia${opDays > 1 ? 's' : ''}). Lojas atendidas: ${avgT}/dia` +
+        (pct == null ? '.' : `; ${pc1(pct)}% do plano cumprido no dia correto (${ok} de ${plan} lojas planejadas de ${pdays[0] || ''} a ${pdays[pdays.length - 1] || ''}), ${sum('antec')} antecipada(s) e ${sum('atras')} atrasada(s).`);
+      // cabeçalho
+      s.addShape(pptx.ShapeType.rect, {x:0, y:0, w:13.333, h:1.02, fill:{color:'000000'}, line:{color:'000000'}});
+      s.addShape(pptx.ShapeType.rect, {x:0, y:1.02, w:13.333, h:.07, fill:{color:ORANGE}, line:{color:ORANGE}});
+      s.addText('WEEKLY REVIEW', {x:.95, y:.2, w:8, h:.25, fontFace:FONT, fontSize:10.5, bold:true, color:'B8C2CC', charSpacing:4, margin:0, isTextBox:true});
+      s.addText(`Outbound – produtividade e atendimento vs plano · ${per}`, {x:.95, y:.46, w:11.9, h:.5, fontFace:FONT, fontSize:26, bold:true, color:'FFFFFF', margin:0, isTextBox:true});
+      const card = (x, y, w, h, k, v, sub, col) => {
+        s.addShape(pptx.ShapeType.roundRect, {x, y, w, h, fill:{color:CARD}, line:{color:CARD}, rectRadius:.05});
+        s.addText(k, {x:x + .13, y:y + .07, w:w - .2, h:.22, fontFace:FONT, fontSize:10.5, color:'404040', margin:0, isTextBox:true});
+        s.addText(v, {x:x + .13, y:y + .27, w:w - .2, h:.34, fontFace:FONT, fontSize:19, bold:true, color:col || INK, margin:0, isTextBox:true});
+        if (sub) s.addText(sub, {x:x + .13, y:y + .6, w:w - .2, h:.17, fontFace:FONT, fontSize:8.5, color:INK2, margin:0, isTextBox:true});
+      };
+      const LX = .45, LW = 5.95, RX = 6.7, RW = 6.18, TY = 1.22, CY = 1.56, CH = .84;
+      // esquerda: produção
+      s.addText(`Produção total – ${per} (${dm(fd)} a ${dm(ld)})`, {x:LX, y:TY, w:LW, h:.28, fontFace:FONT, fontSize:13, bold:true, color:INK, margin:0, isTextBox:true});
+      const lc = (LW - .15) / 2;
+      card(LX, CY, lc, CH, 'Peças separadas na semana', nf(totQ), `${opDays} dia(s) de operação · plano + fora do plano`);
+      card(LX + lc + .15, CY, lc, CH, 'Média por dia', nf(avgQ), peak ? `pico: ${peak.d.wd} ${dm(peak.d.d)} · ${nf(peak.q)}` : '');
       if (prod.length) s.addChart(pptx.ChartType.bar, [{name:'Produção total', labels:prod.map(x => `${x.d.wd} ${dm(x.d.d)}${x.d.today ? '*' : ''}`), values:prod.map(x => x.q)}],
-        {x:.6, y:py + .85, w:pw - .3, h:ph - 1.0, barDir:'col', barGapWidthPct:60, chartColors:[TEAL], showValue:true, dataLabelPosition:'outEnd', dataLabelFormatCode:'#,##0.0,"k"',
-         dataLabelFontFace:FONT, dataLabelFontSize:13, dataLabelFontBold:true, dataLabelColor:INK, valAxisLabelFormatCode:'#,##0,"k"', valAxisLabelFontSize:11, catAxisLabelFontSize:12,
-         valAxisLabelColor:INK2, catAxisLabelColor:INK2, valGridLine:{color:GRID, size:.75}, catGridLine:{style:'none'}, showLegend:false, valAxisMinVal:0, catAxisLabelFontFace:FONT, valAxisLabelFontFace:FONT});
-      else s.addText('Sem separação registrada na semana.', {x:.65, y:py + 2, w:pw - .4, h:.4, fontFace:FONT, fontSize:12, color:INK2, align:'center', isTextBox:true});
-      s.addText('Lojas atendidas por dia: evolução diária', {x:6.96, y:py + .15, w:pw - .4, h:.35, fontFace:FONT, fontSize:16, bold:true, color:INK, margin:0, isTextBox:true});
-      s.addText('Lojas expedidas por dia · linha = meta (seg a qui 36 · sex 32)', {x:6.96, y:py + .5, w:pw - .4, h:.28, fontFace:FONT, fontSize:10.5, color:INK2, margin:0, isTextBox:true});
+        {x:LX - .05, y:2.55, w:LW + .1, h:3.7, barDir:'col', barGapWidthPct:55, chartColors:['D9540B'], showValue:true, dataLabelPosition:'outEnd', dataLabelFormatCode:'#,##0.0,"k"',
+         dataLabelFontFace:FONT, dataLabelFontSize:12, dataLabelFontBold:true, dataLabelColor:INK, valAxisHidden:true, valGridLine:{style:'none'}, catGridLine:{style:'none'},
+         catAxisLabelFontSize:11, catAxisLabelColor:'404040', catAxisLabelFontFace:FONT, catAxisLineShow:true, catAxisLineColor:'BFBFBF', showLegend:false, valAxisMinVal:0});
+      else s.addText('Sem separação registrada na semana.', {x:LX, y:4, w:LW, h:.4, fontFace:FONT, fontSize:12, color:INK2, align:'center', isTextBox:true});
+      // direita: atendimento
+      s.addText(`Atendimento das lojas – ${per}`, {x:RX, y:TY, w:RW, h:.28, fontFace:FONT, fontSize:13, bold:true, color:INK, margin:0, isTextBox:true});
+      const rc = (RW - .45) / 4;
+      [['Aderência ao plano', pct == null ? '—' : pc1(pct) + '%', plan ? `${ok} de ${plan} no dia correto` : 'sem plano', pct == null ? INK : pct >= 95 ? '1F8A4C' : RED],
+       ['Lojas atendidas', String(tot), `${avgT}/dia · ${shipDays} dia(s)`, INK],
+       ['Atrasadas', String(sum('atras')), 'saíram depois do dia', sum('atras') ? RED : INK],
+       ['Antecipadas', String(sum('antec')), `${sum('extra')} pedido(s) extra(s)`, INK]].forEach(([k, v, sb, col], n) => card(RX + n * (rc + .15), CY, rc, CH, k, v, sb, col));
       if (rows.length) {
         const shot = async o => { holder.innerHTML = '<div class="chart"></div>'; stackChart(holder.firstChild, o.legendOnly ? [] : rows, {big:true, static:true, legendRows:rows, ...o}); await new Promise(r => setTimeout(r, 30)); return h2c(holder, {scale:2, backgroundColor:'#ffffff', windowWidth:1000}); };
         holder.style.width = '1000px'; const lg = await shot({legendOnly:true, W:900});
-        const lar = lg.width / lg.height; let lw = pw - .25, lh = lw / lar; if (lh > .7) { lh = .7; lw = lh * lar; }
-        const bw = pw - .2, bh = ph - .8 - lh - .12;
-        holder.style.width = '1000px'; const c = await shot({noLegend:true, W:Math.round(330 * bw / bh), h:330});
+        const lar = lg.width / lg.height; let lw = RW, lh = lw / lar; if (lh > .62) { lh = .62; lw = lh * lar; }
+        const bw = RW, bh = 6.27 - 2.5 - lh - .05;
+        const c = await shot({noLegend:true, W:Math.round(330 * bw / bh), h:330});
         const ar = c.width / c.height; let iw = bw, ih = iw / ar; if (ih > bh) { ih = bh; iw = ih * ar; }
-        s.addImage({data:c.toDataURL('image/png'), x:6.76 + (pw - iw) / 2, y:py + .78, w:iw, h:ih});
-        s.addImage({data:lg.toDataURL('image/png'), x:6.76 + (pw - lw) / 2, y:py + ph - lh - .08, w:lw, h:lh});
+        s.addImage({data:c.toDataURL('image/png'), x:RX + (RW - iw) / 2, y:2.5, w:iw, h:ih});
+        s.addImage({data:lg.toDataURL('image/png'), x:RX + (RW - lw) / 2, y:2.5 + ih + .05, w:lw, h:lh});
       }
-      s.addText(`Fonte: Acompanhamento de Pedido · ${per} (${dm(w.ws)}–${dm(addDays(w.ws, 6))}) · última expedição ${DATA.lastShip}${EXCL.size ? ` · ${EXCL.size} loja(s) desconsiderada(s)` : ''}${xo ? ` · ${xo} pedido(s) extra(s) desconsiderado(s)` : ''}${idx.some(i => DAYS[i].today) ? ' · * dia em andamento' : ''}`,
-        {x:.45, y:6.86, w:10.4, h:.25, fontFace:FONT, fontSize:9.5, color:INK2, margin:0, isTextBox:true});
-      s.addText('AUTOZONE, INC., © 2023 ALL RIGHTS RESERVED', {x:.45, y:7.1, w:6, h:.2, fontFace:FONT, fontSize:8, italic:true, color:'404040', margin:0, isTextBox:true});
-      if (LG) { const lh = .38, lw = Math.min(2.4, lh * LG.w / LG.h); s.addImage({data:LG.src.replace(/^data:/, ''), x:12.88 - lw, y:6.88, w:lw, h:lh}); }
+      s.addText(`Fonte: Acompanhamento de Pedido · ${per} (${dm(w.ws)}–${dm(addDays(w.ws, 6))}) · última expedição ${DATA.lastShip} · produção = peças separadas no dia (pedidos do plano e fora do plano)${EXCL.size ? ` · ${EXCL.size} loja(s) desconsiderada(s)` : ''}${xo ? ` · ${xo} pedido(s) extra(s) desconsiderado(s)` : ''}${idx.some(i => DAYS[i].today) ? ' · * dia em andamento' : ''}. Meta de lojas: seg a qui 36 · sex 32.`,
+        {x:LX, y:6.36, w:12.43, h:.22, fontFace:FONT, fontSize:8.5, color:INK2, margin:0, isTextBox:true});
+      s.addText([{text:'Key takeaway: ', options:{bold:true, color:ORANGE}}, {text:kt, options:{color:'262626'}}], {x:LX, y:6.72, w:10.1, h:.55, fontFace:FONT, fontSize:11.5, valign:'top', margin:0, isTextBox:true});
+      if (LG) { const lh = .34, lw = Math.min(2.4, lh * LG.w / LG.h); s.addImage({data:LG.src.replace(/^data:/, ''), x:12.88 - lw, y:6.78, w:lw, h:lh}); }
     }
     const blob = await pptx.write({outputType:'blob'});
     const a = W[0], z = W[W.length - 1];
@@ -1892,8 +1907,9 @@ function computeDays(oh, agg, PLAN){
   const pctOf = orders => { let t = 0, d = 0; orders.forEach(r => { const a = agg[r.ord]; if (a) { t += a[0]; d += a[1]; } }); return t ? Math.round(100 * d / t) : null; };
   // separação de todos os pedidos por dia (para a produção real: plano + fora do plano)
   const KD = {}; Object.keys(agg).forEach(o => { const a = agg[o]; if (a && a[5]) a[5].forEach((q, k) => { (KD[toIso(k / 96).slice(0,10)] ||= []).push([o, k, q]); }); });
-  return {lastShip: last, days: all.map(D => {
-    const usedO = new Set();
+  const UO = [];
+  const DD = all.map((D, iD) => {
+    const usedO = UO[iD] = new Set();
     const endD = D + 'T23:59:59', startW = addDays(D, -7) + 'T23:59:59';
     const sd = byDay[D] || {}; const P = planOf(D); const pc = new Set(P.map(p => p.c)); const curve = {};
     const maxT = rs => rs.reduce((m, r) => r.ship > m ? r.ship : m, '');
@@ -1961,10 +1977,22 @@ function computeDays(oh, agg, PLAN){
     }).sort((a, b) => a.ts.localeCompare(b.ts));
     const allT = Object.values(sd).flat().map(r => r.ship).sort();
     const cv = {}; Object.keys(curve).forEach(w => { cv[w] = Object.keys(curve[w]).map(Number).sort((a, b) => a - b).map(k => [toIso(k / 96).slice(0,16), Math.round(curve[w][k])]); });
-    const cxm = {}; (KD[D] || []).forEach(([o, k, q]) => { if (!usedO.has(o)) cxm[k] = (cxm[k] || 0) + q; });
-    const cvx = Object.keys(cxm).map(Number).sort((a, b) => a - b).map(k => [toIso(k / 96).slice(0,16), Math.round(cxm[k])]).filter(x => x[1]);
-    return {d:D, wd:WDN[wdOf(D)], today:D === last.slice(0,10), last:allT.length ? hm(allT[allT.length-1]) : null, tot:Object.keys(sd).length, stores, fora, cv, cvx};
-  })};
+    return {d:D, wd:WDN[wdOf(D)], today:D === last.slice(0,10), last:allT.length ? hm(allT[allT.length-1]) : null, tot:Object.keys(sd).length, stores, fora, cv};
+  });
+  // separação fora do plano do dia: cvx = atrasadas, extras e demais; cva = antecipadas (pedidos de um próximo dia do plano)
+  const usedBy = {}; DD.forEach((d, i) => UO[i].forEach(o => { if (!(o in usedBy)) usedBy[o] = d.d; }));
+  const OI = {}; oh.forEach(r => { const o = String(r.ord); if (!OI[o] || (r.ship && (!OI[o].ship || r.ship > OI[o].ship))) OI[o] = {c:r.c, ship:r.ship}; });
+  DD.forEach((d, i) => {
+    const D = d.d, cxm = {}, cam = {};
+    (KD[D] || []).forEach(([o, k, q]) => { if (UO[i].has(o)) return;
+      const u = usedBy[o], inf = OI[o];
+      let ant = u ? u > D : false;
+      if (!u && inf && !planOf(D).some(p => p.c === inf.c) && (!inf.ship || inf.ship.slice(0,10) >= D)) { const n = nextPlanned(inf.c, D); ant = n <= addDays(D, 3); }
+      const M = ant ? cam : cxm; M[k] = (M[k] || 0) + q; });
+    const arr = m => Object.keys(m).map(Number).sort((a, b) => a - b).map(k => [toIso(k / 96).slice(0,16), Math.round(m[k])]).filter(x => x[1]);
+    d.cvx = arr(cxm); d.cva = arr(cam);
+  });
+  return {lastShip: last, days: DD};
 }
 
 const isoToSerial = iso => iso ? Date.parse(iso + 'Z') / 86400000 + 25569 : null;
@@ -2466,6 +2494,7 @@ function renderCurve(d, ref){
   const tEnd = d.today ? Math.min(t1, Date.parse(ref + 'Z')) : t1;
   const pts = []; let carry = 0; const B = [];
   WL.forEach(w => (cv[w] || []).forEach(([k, q]) => { const t = Date.parse(k + ':00Z'); if (t < t0) carry += q; else B.push([t, q]); }));
+  let antQ = 0; if (!wave) (d.cva || []).forEach(([k, q]) => { if (Date.parse(k + ':00Z') <= tEnd + step) antQ += q; });
   let foraQ = 0; // produção real do dia: soma o que foi separado para lojas fora do plano (antecipadas, atrasadas, extras)
   if (!wave) (d.cvx || []).forEach(([k, q]) => { const t = Date.parse(k + ':00Z'); if (t > tEnd + step) return; foraQ += q; if (t < t0) carry += q; else B.push([t, q]); });
   B.sort((a, b) => a[0] - b[0]);
@@ -2500,7 +2529,7 @@ function renderCurve(d, ref){
     g += `<rect x="${X(t)}" y="${m.t}" width="${iw * 30 / (20 * 60)}" height="${ih}" fill="transparent" data-tip="${new Date(t).toISOString().slice(11,16)} · realizado ${r && t <= tEnd ? nf(Math.round(r[1])) : '—'} · meta ${gl ? nf(Math.round(gl[1])) : '—'} peças"/>`; }
   g += '</svg>';
   const lastR = real.length ? real[real.length-1][1] : 0, metaNow = metaAt(tEnd);
-  g += `<div class="cv-lg"><span><svg width="22" height="6"><line x1="0" x2="22" y1="3" y2="3" stroke="${cR}" stroke-width="3"/></svg>Realizado ${nf(Math.round(lastR))}${foraQ ? ` (plano ${nf(Math.round(lastR - foraQ))} + fora do plano ${nf(Math.round(foraQ))})` : ''}</span><span><svg width="22" height="6"><line x1="0" x2="22" y1="3" y2="3" stroke="${cM}" stroke-width="2" stroke-dasharray="6 4"/></svg>Meta ${nf(Math.round(metaNow))} de ${nf(totP)}</span>${carry ? `<span>${nf(Math.round(carry))} peças separadas antes das 04h</span>` : ''}${(() => {
+  g += `<div class="cv-lg"><span><svg width="22" height="6"><line x1="0" x2="22" y1="3" y2="3" stroke="${cR}" stroke-width="3"/></svg>Realizado ${nf(Math.round(lastR))}${foraQ ? ` (plano ${nf(Math.round(lastR - foraQ))} + fora do plano ${nf(Math.round(foraQ))})` : ''}${antQ ? ` · sem ${nf(Math.round(antQ))} peças antecipadas para os próximos dias` : ''}</span><span><svg width="22" height="6"><line x1="0" x2="22" y1="3" y2="3" stroke="${cM}" stroke-width="2" stroke-dasharray="6 4"/></svg>Meta ${nf(Math.round(metaNow))} de ${nf(totP)}</span>${carry ? `<span>${nf(Math.round(carry))} peças separadas antes das 04h</span>` : ''}${(() => {
     const A = d.stores.filter(s => s.an && (!wave || s.o === wave)); if (!A.length) return '';
     const q = A.reduce((t, s) => t + (s.pq || s.pc || 0), 0), dias = [...new Set(A.map(s => dm(s.an)))].join(', ');
     return `<span class="cv-an">↑ ${A.length} loja${A.length > 1 ? 's' : ''} antecipada${A.length > 1 ? 's' : ''} (expedida${A.length > 1 ? 's' : ''} em ${dias})${q ? ` · ${nf(Math.round(q))} peças separadas` : ''}</span>`; })()}</div>`;
