@@ -5,6 +5,19 @@ Painel diário de **atendimento vs planejado** do CD Outbound: lojas planejadas 
 - **Painel completo:** `index.html` (filtros, tabelas, evolução diária, lojas desconsideradas e exportação para PowerPoint, JPG e PDF)
 - **Tela de TV:** `tv.html` (indicadores, ondas e grade de lanes em tela cheia)
 
+## Janelas das ondas
+
+Desde 02/12/2026 o V2 é o painel principal. Os endereços `v2.html` e `tv_v2.html` levam automaticamente para `index.html` e `tv.html`.
+
+As janelas das ondas valem para todas as métricas de horário:
+
+| Onda | Janela |
+|---|---|
+| W01 | 06:00–14:00 |
+| W02 | 09:00–18:00 |
+| W03 | 14:00–22:00 |
+| W04 | 16:00–08:30 do dia seguinte (D+1) |
+
 ## Como usar
 
 - **Computador:** abra `index.html`, clique em **Importar Excel** e escolha a base `.xlsx`. Depois clique em **Publicar**, ou deixe a publicação automática ligada.
