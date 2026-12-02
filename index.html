@@ -114,6 +114,7 @@ body.empty.tv .wrap{height:auto}
 .wave .t{align-items:baseline;gap:8px}
 .wave .sched{display:inline-flex;gap:10px;font-size:11px;color:var(--muted);white-space:nowrap}
 .wave .sched b{color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}
+.v2tag{display:inline-block;vertical-align:middle;font-size:.42em;font-weight:800;letter-spacing:.06em;padding:3px 8px;border-radius:5px;background:#F47B20;color:#fff;margin-left:6px}
 .cv-an{color:var(--good-ink);font-weight:700}
 .wave .wan{font-size:11.5px;font-weight:700;color:var(--good-ink);margin:-2px 0 4px}
 body.tv .wave .wan{font-size:clamp(11px,.85vw,14px)}
@@ -148,6 +149,11 @@ body.tv .wave .wan{font-size:clamp(11px,.85vw,14px)}
 .cell.nao{background:var(--bad-bg);border-color:var(--bad)} .cell.nao .st{color:var(--bad-ink)}
 .cell.exp .st,.cell.nao .st,.cell.proc .st{font-weight:700}
 .cell.empty{background:var(--empty);border-color:var(--border)}
+:root{--late:#b8520a;--late-bg:#f7dcc6;--late-ink:#7d3604}
+:root[data-theme="dark"]{--late:#c95c0c;--late-bg:#4a260b;--late-ink:#ffb27a}
+.cell.late{background:var(--late-bg);border-color:var(--late);border-left-width:5px;border-left-color:var(--good)} /* faixa verde: foi atendida */ .cell.late .st{color:var(--late-ink);font-weight:700}
+.tag.late{color:var(--late-ink)} .tag.late::before{background:var(--late)}
+.pc.late{background:var(--late);color:#fff}
 .legend{display:flex;gap:16px;flex-wrap:wrap;font-size:10.5px;color:var(--muted);margin-top:8px}
 .legend span{display:inline-flex;align-items:center;gap:6px}
 .sw{width:10px;height:10px;border-radius:2px;display:inline-block}
@@ -467,6 +473,14 @@ body.tv .section h2{font-size:clamp(14px,1.05vw,19px)}
 @media (max-width:1180px){.waves{grid-template-columns:repeat(3,1fr)}}
 @media (max-width:980px){.kpis{grid-template-columns:repeat(2,1fr)}.waves{grid-template-columns:repeat(2,1fr)}.two,.charts{grid-template-columns:1fr}
  .gridwrap{overflow-x:auto}.grid-row{min-width:900px}.brandbar .crumb{display:none}}
+/* cores trocadas: em andamento = laranja escuro · atendida com atraso no dia = amarelo (faixa verde) */
+.cell.proc{background:var(--late-bg);border-color:var(--late)} .cell.proc .st{color:var(--late-ink)}
+:root[data-theme="dark"] .cell.proc{background:var(--late-bg)} :root[data-theme="dark"] .cell.proc .st{color:var(--late-ink)}
+.cell.late{background:var(--warn-bg);border-color:var(--warn);border-left-color:var(--good)} .cell.late .st{color:var(--warn-ink)}
+:root[data-theme="dark"] .cell.late{background:var(--c-warn-bg)} :root[data-theme="dark"] .cell.late .st{color:var(--c-warn-ink)}
+.tag.proc{color:var(--late-ink)} .tag.proc::before{background:var(--late)}
+.tag.late{color:var(--warn-ink)} .tag.late::before{background:var(--warn)}
+.pc.warn{background:var(--late);color:#fff} .pc.late{background:var(--warn);color:#2b1f00}
 </style>
 </head>
 <body>
@@ -475,7 +489,7 @@ body.tv .section h2{font-size:clamp(14px,1.05vw,19px)}
   <header>
     <div>
       <div class="eb">Centro de distribuição · Outbound</div>
-      <h1>Acompanhamento de Pedido</h1>
+      <h1>Acompanhamento de Pedido <span class="v2tag" id="v2tag" hidden>V2 · piloto</span></h1>
 
     </div>
     <div class="exports">
@@ -558,8 +572,9 @@ body.tv .section h2{font-size:clamp(14px,1.05vw,19px)}
       <div class="gridwrap" id="grid"></div>
       <div class="legend">
         <span><i class="sw" style="background:var(--good)"></i>✓ Expedida no dia</span>
-        <span><i class="sw" style="background:var(--warn)"></i>● Em andamento (pedido em processo)</span>
-        <span><i class="sw" style="background:var(--bad)"></i>✕ Não expedida no dia</span>
+        <span><i class="sw" style="background:var(--late)"></i>● Em andamento (pedido em processo)</span>
+        <span><i class="sw" style="background:var(--warn)"></i>◷ Atendida com atraso no dia (depois do horário de expedição)</span>
+        <span><i class="sw" style="background:var(--bad)"></i>✕ Não expedida no dia / expedida em outro dia</span>
         <span><i class="sw" style="background:var(--off-bd)"></i>⊘ Desconsiderada</span>
       </div>
     </div>
@@ -699,7 +714,7 @@ body.tv .section h2{font-size:clamp(14px,1.05vw,19px)}
 </div></div>
 <div class="modal" id="mPub" role="dialog" aria-modal="true" aria-labelledby="mPubT"><div class="box">
   <h3 id="mPubT">Publicar no site</h3>
-  <div class="msg">Envia a base importada, o cronograma, as lojas desconsideradas e os pedidos extras desconsiderados para o arquivo <b>data.json</b> do repositório. A TV (tv.html) busca esse arquivo a cada minuto.</div>
+  <div class="msg">Envia a base importada, o cronograma, as lojas desconsideradas e os pedidos extras desconsiderados para o arquivo <b id="pubFile">data.json</b> do repositório. A TV (<span id="pubTv">tv.html</span>) busca esse arquivo a cada minuto.</div>
   <div class="pubf">
     <label>Repositório (usuário/nome)<input type="text" id="pubRepo" placeholder="meu-usuario/acompanhamento" autocomplete="off" spellcheck="false"></label>
     <label>Branch<input type="text" id="pubBr" placeholder="main" autocomplete="off" spellcheck="false"></label>
@@ -717,8 +732,10 @@ body.tv .section h2{font-size:clamp(14px,1.05vw,19px)}
 const TV_ONLY = /*__TV__*/false;
 const GH = true; // versão do site (GitHub Pages): lê e publica data.json
 const BASE = JSON.parse(document.getElementById('data').textContent);
-const STORE_KEY = 'acp-pedido-base';
-const SCHEMA = 12; // sobe quando o cálculo muda: bases importadas em versões antigas são descartadas
+const PILOT = /*__V2__*/false; // cópia piloto (v2.html): selo, base salva e data_v2.json separados
+const V2 = true; // janelas das ondas W01 06–14 · W02 09–18 · W03 14–22 · W04 16–08:30 D+1 (vale para o painel principal e o piloto)
+const STORE_KEY = PILOT ? 'acp-pedido-base-p2' : 'acp-pedido-base';
+const SCHEMA = 13; // sobe quando o cálculo muda: bases importadas em versões antigas são descartadas
 let STALE_IMPORT = false;
 const CRONO_KEY = 'acp-cronograma';
 let CRONO_SRC = null;
@@ -757,15 +774,20 @@ function metaText(){
   return o.join(' · ');
 }
 let DAYS = DATA.days.map(filterDay);
-const SCHED = {1:{rel:'06:00', fim:'10:30'}, 2:{rel:'09:00', fim:'13:50'}, 3:{rel:'14:00', fim:'18:00'}, 4:{rel:'16:00', fim:'21:50'}, 5:{rel:null, fim:null}}; // release (Control Desk) e término da separação
-const WAVES = {1:'06:00–10:30', 2:'09:00–13:50', 3:'14:00–18:00', 4:'16:00–21:50', 5:'a definir'};
+const SCHED = V2 ? {1:{rel:'06:00', fim:'14:00'}, 2:{rel:'09:00', fim:'18:00'}, 3:{rel:'14:00', fim:'22:00'}, 4:{rel:'16:00', fim:'08:30 D+1'}, 5:{rel:null, fim:null}}
+  : {1:{rel:'06:00', fim:'10:30'}, 2:{rel:'09:00', fim:'13:50'}, 3:{rel:'14:00', fim:'18:00'}, 4:{rel:'16:00', fim:'21:50'}, 5:{rel:null, fim:null}}; // release (Control Desk) e término da separação
+const WAVES = V2 ? {1:'06:00–14:00', 2:'09:00–18:00', 3:'14:00–22:00', 4:'16:00–08:30 D+1', 5:'a definir'} : {1:'06:00–10:30', 2:'09:00–13:50', 3:'14:00–18:00', 4:'16:00–21:50', 5:'a definir'};
+// V2: os horários da onda valem para todas as métricas (release, término da separação/consolidação e entrada na expedição)
+const V2C = new WeakMap();
+const v2Plan = L => { if (!V2 || !L) return L || []; if (!V2C.has(L)) V2C.set(L, L.map(p => { const S = SCHED[p.o]; return S && S.rel ? {...p, rel:S.rel, fim:S.fim, ent:S.fim, doc:null, sai:null} : p; })); return V2C.get(L); };
 const NW = () => Math.max(5, ...Object.values(DATA.plan || {}).flat().map(p => p.o || 0));
 const WLIST = () => Array.from({length: NW()}, (_, i) => i + 1);
-const planDay = D => { const w = new Date(D + 'T12:00:00Z').getUTCDay(); return w >= 1 && w <= 6 ? ((DATA.plan || {})[w-1] || []) : []; };
+const planDay = D => { const w = new Date(D + 'T12:00:00Z').getUTCDay(); return w >= 1 && w <= 6 ? v2Plan((DATA.plan || {})[w-1] || []) : []; };
 const WD_TXT = {domingo:0, segunda:1, 'terça':2, terca:2, quarta:3, quinta:4, sexta:5, 'sábado':6, sabado:6};
 function planDT(D, t){ // 'HH:MM' no dia D, ou 'SABADO 22:00' (dia da semana anterior/igual a D)
   if (!t) return null; t = String(t).trim();
-  let m = /^(\d{1,2}):(\d{2})/.exec(t); if (m) return `${D}T${m[1].padStart(2,'0')}:${m[2]}:00`;
+  let m = /^(\d{1,2}):(\d{2})\s*D\+1/i.exec(t); if (m) { const n = new Date(D + 'T12:00:00Z'); n.setUTCDate(n.getUTCDate() + 1); return `${n.toISOString().slice(0,10)}T${m[1].padStart(2,'0')}:${m[2]}:00`; }
+  m = /^(\d{1,2}):(\d{2})/.exec(t); if (m) return `${D}T${m[1].padStart(2,'0')}:${m[2]}:00`;
   m = /^([a-zçãáéíóú]+)\D*(\d{1,2}):(\d{2})/i.exec(t); if (!m) return null;
   const tw = WD_TXT[m[1].toLowerCase()]; if (tw == null) return null;
   const dw = new Date(D + 'T12:00:00Z').getUTCDay(); const k = (dw - tw + 7) % 7;
@@ -780,7 +802,7 @@ function schedFor(D, w){
 const minDiff = (a, b) => Math.round((Date.parse(a + 'Z') - Date.parse(b + 'Z')) / 60000);
 const fmtDelta = m => { const s = m > 0 ? '+' : m < 0 ? '−' : ''; m = Math.abs(m); return s + (m >= 1440 ? `${Math.floor(m/1440)}d ${Math.floor(m%1440/60)}h` : m >= 60 ? `${Math.floor(m/60)}h${String(m%60).padStart(2,'0')}` : `${m} min`); };
 const tShort = (iso, D) => !iso ? '—' : iso.slice(0,10) === D ? iso.slice(11,16) : `${dm(iso)} ${iso.slice(11,16)}`;
-const refOf = d => d.today ? (DATA.refIso || (d.d + 'T23:59:59')) : (d.d + 'T23:59:59');
+const refOf = d => d.today ? (DATA.refIso || (d.d + 'T23:59:59')) : V2 ? (planDT(d.d, '08:59 D+1').slice(0,16) + ':59') : (d.d + 'T23:59:59');
 const WDL = {dom:'domingo', seg:'segunda',ter:'terça',qua:'quarta',qui:'quinta',sex:'sexta','sáb':'sábado'};
 let iDay = DAYS.length - 1, wave = 0;
 
@@ -833,10 +855,21 @@ function prevShip(s, D){
     d.fora.forEach(x => { if (x.c === s.c && (!m || x.ts > m)) m = x.ts; }); });
   return m;
 }
-function cellText(s){
-  if (s.st === 'exp') return '✓ ' + dm(s.ts) + ' ' + s.t;
+// atendida com atraso: expedida depois do horário de entrada na expedição (no dia ou em outro dia) → azul;
+// no V2, a onda 4 que passa do horário (08:30 D+1) fica vermelha
+function shipLate(s, D){
+  if (s.an) return false;
+  if (s.st === 'nao' && s.sit === 'depois') return true;
+  if (s.st !== 'exp' || !s.ts) return false;
+  const dl = planDT(D, schedFor(D, s.o).ent); return !!dl && s.ts.slice(0,16) > dl.slice(0,16);
+}
+// expedida em outro dia: vermelho, exceto onda 4 do painel atual (azul); no V2 a onda 4 já vai até 08:30 D+1 e, depois disso, fica vermelha
+const lateOtherOk = o => o === 4 && !V2;
+const shipCls = (s, D) => !shipLate(s, D) ? (s.an ? 'exp' : s.st) : s.st === 'nao' ? (lateOtherOk(s.o) ? 'late' : 'nao') : 'late';
+function cellText(s, D){
+  if (s.st === 'exp') return (D && shipLate(s, D) ? '◷ ' : '✓ ') + dm(s.ts) + ' ' + s.t;
   if (s.an) return '↑ antecipado ' + anTxt(s);
-  if (s.sit === 'depois') return '✕ exp. ' + s.det;
+  if (s.sit === 'depois') return (lateOtherOk(s.o) ? '◷ exp. ' : '✕ exp. ') + s.det;
   if (s.sit === 'proc') return '● ' + (s.pct == null ? 'em processo' : s.pct + '% coletado');
   if (s.sit === 'pend') return '✕ pendente';
   return '✕ sem pedido';
@@ -961,7 +994,7 @@ function render(){
     return `<div class="wave ${cls}">
       <div class="t"><b>${title}</b><span>${sub}</span></div>
       <div class="n">${we.length}<span> de ${ws.length} expedidas</span></div>${na ? `<div class="wan" title="Pedidos expedidos antes do dia do plano: contam como expedidas">↑ inclui ${na} antecipada${na > 1 ? 's' : ''}</div>` : ''}
-      <div class="bar" title="${we.length} expedidas${na ? ` (${na} antecipadas)` : ''}, ${wp.length} em processo">${we.length ? `<i style="width:${100*we.length/n}%;background:var(--good)"></i>` : ''}${wp.length ? `<i style="width:${100*wp.length/n}%;background:var(--warn)"></i>` : ''}</div>
+      <div class="bar" title="${we.length} expedidas${na ? ` (${na} antecipadas)` : ''}, ${wp.length} em processo">${we.length ? `<i style="width:${100*we.length/n}%;background:var(--good)"></i>` : ''}${wp.length ? `<i style="width:${100*wp.length/n}%;background:var(--late)"></i>` : ''}</div>
       <div class="qty"><div><small>Peças</small><b>${A.pc == null ? '—' : nf(A.pc)}</b></div><div><small>SKUs</small><b>${A.sk == null ? '—' : nf(A.sk)}</b></div></div>
       <div class="tm"><span class="ini" title="Início real: primeira liberação de pedido">${IC_START}${A.ini ? dm(A.ini) + ' ' + A.ini.slice(11,16) : '—'}</span><span class="fim" title="Fim real: última expedição, quando todas as lojas foram expedidas">${IC_END}${A.fim ? dm(A.fim) + ' ' + A.fim.slice(11,16) : (ws.length ? 'em aberto' : '—')}</span></div>
     </div>`;
@@ -991,9 +1024,9 @@ function render(){
       if (!s) { cells.push('<div class="cell empty"></div>'); continue; }
       const off = EXCL.has(s.c), lx = lastTxt(s);
       const lxLine = '';
-      cells.push(`<div class="cell ${off ? 'off' : s.an ? 'exp ant' : s.st}" data-tip="${esc(s.c + ' – ' + s.n + ' · LN' + String(s.l).padStart(2,'0') + ' · ' + (off ? 'desconsiderada no painel' : sitText(s)))}">
+      cells.push(`<div class="cell ${off ? 'off' : s.an ? 'exp ant' : shipCls(s, d.d)}" data-tip="${esc(s.c + ' – ' + s.n + ' · LN' + String(s.l).padStart(2,'0') + ' · ' + (off ? 'desconsiderada no painel' : sitText(s)))}">
         <div class="ln"><span>LN${String(s.l).padStart(2,'0')}</span><span>${s.c}</span></div>
-        <div class="nm">${esc(s.n)}</div><div class="st">${off ? '⊘ desconsiderada' : esc(cellText(s))}</div>${off ? '' : lxLine}</div>`);
+        <div class="nm">${esc(s.n)}</div><div class="st">${off ? '⊘ desconsiderada' : esc(cellText(s, d.d))}</div>${off ? '' : lxLine}</div>`);
     }
     return `<div class="grid-row"><div class="wl"><b>Onda ${w}</b>${WAVES[w]}</div>${cells.join('')}</div>`;
   }).join('');
@@ -1002,7 +1035,7 @@ function render(){
   $('naoTitle').textContent = 'Lojas ' + naoWord.toLowerCase();
   $('naoCount').textContent = nao.length ? `${nao.length} de ${P.length}` : '';
   $('naoTable').innerHTML = nao.length ? `<table><thead><tr><th>Onda</th><th>Lane</th><th>Loja</th><th>Situação</th></tr></thead><tbody>${
-    nao.sort((a,b) => a.o - b.o || a.l - b.l).map(s => `<tr><td>${s.o} · ${WAVES[s.o]}</td><td>LN${String(s.l).padStart(2,'0')}</td><td>${s.c} – ${esc(s.n)}</td><td><span class="tag ${s.an ? 'exp' : s.st}">${esc(sitText(s))}</span>${s.sit === 'proc' || s.sit === 'pend' ? `<div class="foot" style="margin:2px 0 0">${esc(s.det)}</div>` : ''}</td></tr>`).join('')
+    nao.sort((a,b) => a.o - b.o || a.l - b.l).map(s => `<tr><td>${s.o} · ${WAVES[s.o]}</td><td>LN${String(s.l).padStart(2,'0')}</td><td>${s.c} – ${esc(s.n)}</td><td><span class="tag ${shipCls(s, d.d)}">${esc(sitText(s))}</span>${s.sit === 'proc' || s.sit === 'pend' ? `<div class="foot" style="margin:2px 0 0">${esc(s.det)}</div>` : ''}</td></tr>`).join('')
   }</tbody></table>` : `<div class="empty-msg">${sat ? 'Sem cronograma neste dia.' : 'Todas as lojas planejadas foram expedidas.'}</div>`;
 
   const ex = exp.slice().sort((a,b) => a.ts.localeCompare(b.ts));
@@ -1894,7 +1927,12 @@ function computeDays(oh, agg, PLAN){
   const last = ships.reduce((m, r) => r.ship > m ? r.ship : m, '');
   const planOf = iso => { const w = wdOf(iso); return w >= 1 && w <= 6 ? (PLAN[w-1] || []) : []; };
   const names = {}; Object.values(PLAN).forEach(l => l.forEach(p => { if (!(p.c in names)) names[p.c] = p.n; }));
-  const byDay = {}; ships.forEach(r => { const d = r.ship.slice(0,10); (byDay[d] ||= {}); (byDay[d][r.c] ||= []).push(r); });
+  const W4 = {}; if (V2) for (let w = 1; w <= 6; w++) (PLAN[w-1] || []).forEach(p => { if (p.o === 4) (W4[w] ||= new Set()).add(p.c); });
+  const opDay = r => { const d = r.ship.slice(0,10); if (!V2 || r.ship.slice(11,16) >= '08:30') return d;
+    const pv = addDays(d, -1), pw = wdOf(pv); if (!(W4[pw] && W4[pw].has(r.c))) return d;
+    if (planOf(d).some(p => p.c === r.c)) { const ln = /LN0*(\d+)/i.exec(r.lane || ''); const pp = (PLAN[pw-1] || []).find(p => p.c === r.c); if (!ln || !pp || +ln[1] !== pp.l) return d; }
+    return pv; };
+  const byDay = {}; ships.forEach(r => { const d = opDay(r); (byDay[d] ||= {}); (byDay[d][r.c] ||= []).push(r); });
   let all = Object.keys(byDay).sort(); let k = 0;
   while (k < all.length - 1 && Object.keys(byDay[all[k]]).length < 10) k++;
   all = all.slice(k);
@@ -1944,7 +1982,7 @@ function computeDays(oh, agg, PLAN){
       };
       if (own.length) { const t = maxT(own); e.st = 'exp'; e.t = hm(t); e.ts = t; return fill(own); }
       const nx = multi(p.c) ? addDays(D, 7) : nextPlanned(p.c, D);
-      const laterR = ships.filter(r => r.c === p.c && r.ship.slice(0,10) > D && r.ship.slice(0,10) < nx && (!multi(p.c) || ownW(r) === wdD)).sort((a, b) => a.ship.localeCompare(b.ship));
+      const laterR = ships.filter(r => r.c === p.c && opDay(r) > D && r.ship.slice(0,10) < nx && (!multi(p.c) || ownW(r) === wdD)).sort((a, b) => a.ship.localeCompare(b.ship));
       const later = laterR.map(r => r.ship);
       const proc = oh.filter(r => r.c === p.c && r.st === 'I' && r.rel && r.rel > startW && r.rel <= endD);
       const pend = oh.filter(r => r.c === p.c && r.st === 'R' && r.sd && r.sd > startW && r.sd <= endD);
@@ -2296,9 +2334,10 @@ function consStat(s){
 }
 const consDone = s => { const c = consStat(s); return c === 'ok' || c === 'gone'; };
 const consTime = s => s.cs || (invOf(s) && consStat(s) === 'ok' && !isShip(s) ? invOf(s).t : null);
-function stageCell(done, n, planIso, ref, wip){
+function stageCell(done, n, planIso, ref, wip, late){
   if (wip) return '<span class="pc wip" title="Aguardando a aba de Consolidação na base">WIP</span>';
   if (!n) return '<span class="pc">0/0</span>';
+  if (late && late.n && done + late.after === n) return `<span class="pc ${late.red ? 'bad' : 'late'}" title="${n} de ${n} atendidas · ${late.n} com atraso (depois do horário${late.after ? `, ${late.after} só depois do dia` : ''})${planIso ? ' · plano ' + tShort(planIso, planIso.slice(0,10)) : ''}">${n}/${n}</span>`;
   const cls = done === n ? 'ok' : (planIso && ref > planIso) ? 'bad' : done > 0 ? 'warn' : 'pend';
   return `<span class="pc ${cls}" title="${done} de ${n} lojas${planIso ? ' · plano ' + tShort(planIso, planIso.slice(0,10)) : ''}">${done}/${n}</span>`;
 }
@@ -2337,9 +2376,9 @@ function renderOps(d0){
       <td>${stageCell(ws.filter(s => s.sit !== 'sem').length, n, planDT(D, S.bl), ref)}</td>
       <td>${stageCell(ws.filter(s => s.pk).length, n, planDT(D, S.fim), ref)}</td>
       <td>${n && hasCons() ? stageCell(ws.filter(consDone).length, n, planDT(D, S.fim), ref) : n ? stageCell(0, 0, null, ref, true) : '<span class="pc">0/0</span>'}</td>
-      <td>${stageCell(ws.filter(isShip).length, n, planDT(D, S.ent), ref)}</td></tr>`;
+      <td>${stageCell(ws.filter(isShip).length, n, planDT(D, S.ent), ref, false, {n:ws.filter(s => shipLate(s, D)).length, after:ws.filter(s => !isShip(s) && s.sit === 'depois').length, red:ws.some(s => !isShip(s) && s.sit === 'depois') && !lateOtherOk(w)})}</td></tr>`;
   });
-  h += `</tbody></table><div class="legend2"><span><i class="sw" style="background:var(--good)"></i>Concluído</span><span><i class="sw" style="background:var(--warn)"></i>Em andamento</span><span><i class="sw" style="background:var(--bad)"></i>Atrasado (passou do plano)</span><span><i class="sw" style="background:var(--grid)"></i>Não iniciado</span><span>WIP: aguardando dados</span></div>`;
+  h += `</tbody></table><div class="legend2"><span><i class="sw" style="background:var(--good)"></i>Concluído</span><span><i class="sw" style="background:var(--late)"></i>Em andamento</span><span><i class="sw" style="background:var(--warn)"></i>Atendido com atraso no dia (depois do horário)</span><span><i class="sw" style="background:var(--bad)"></i>Atrasado (passou do plano)</span><span><i class="sw" style="background:var(--grid)"></i>Não iniciado</span><span>WIP: aguardando dados</span></div>`;
   $('wpt').innerHTML = sat ? '<div class="empty-msg">Sem cronograma neste dia.</div>' : h;
   // ---- rotas
   const R = waveRoutes(d).filter(r => !wave || r.waves.includes(wave));
@@ -2490,7 +2529,7 @@ function renderCons(d, ref){
 }
 function renderCurve(d, ref){
   const D = d.d, WL = WLIST().filter(w => !wave || w === wave), cv = d.cv || {};
-  const t0 = Date.parse(D + 'T04:00:00Z'), t1 = Date.parse(D + 'T23:59:00Z'), step = 15 * 60000;
+  const t0 = Date.parse(D + 'T04:00:00Z'), t1 = V2 ? Date.parse(planDT(D, '09:00 D+1') + 'Z') : Date.parse(D + 'T23:59:00Z'), step = 15 * 60000;
   const tEnd = d.today ? Math.min(t1, Date.parse(ref + 'Z')) : t1;
   const pts = []; let carry = 0; const B = [];
   WL.forEach(w => (cv[w] || []).forEach(([k, q]) => { const t = Date.parse(k + ':00Z'); if (t < t0) carry += q; else B.push([t, q]); }));
@@ -2520,7 +2559,7 @@ function renderCurve(d, ref){
   const T = TH(), cR = apCol('good'), cM = isDark() ? '#9aabbd' : '#52657a';
   let g = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Curva de produção">`;
   for (let i = 0; i <= 4; i++) { const v = ymax / 1.08 * i / 4, y = Y(v); g += `<line x1="${m.l}" x2="${W-m.r}" y1="${y}" y2="${y}" stroke="${T.axis}" stroke-width="${i ? .6 : 1}"/><text x="${m.l-6}" y="${y+4}" text-anchor="end" font-size="${fs}" fill="${T.lab}">${nf(Math.round(v / 1000))}k</text>`; }
-  for (let hh = 4; hh <= 24; hh += 2) { const x = X(Date.parse(D + 'T00:00:00Z') + hh * 3600000); g += `<text x="${x}" y="${H-fs*.8}" text-anchor="middle" font-size="${fs}" fill="${T.lab}">${String(hh % 24).padStart(2,'0')}h</text>`; }
+  for (let hh = 4; hh <= (V2 ? 32 : 24); hh += 2) { const x = X(Date.parse(D + 'T00:00:00Z') + hh * 3600000); g += `<text x="${x}" y="${H-fs*.8}" text-anchor="middle" font-size="${fs}" fill="${T.lab}">${String(hh % 24).padStart(2,'0')}h</text>`; }
   const path = a => a.map((p, i) => (i ? 'L' : 'M') + X(p[0]).toFixed(1) + ' ' + Y(p[1]).toFixed(1)).join(' ');
   if (totP) g += `<path d="${path(goal)}" fill="none" stroke="${cM}" stroke-width="2" stroke-dasharray="6 4"/>`;
   if (real.length) { g += `<path d="${path(real)}" fill="none" stroke="${cR}" stroke-width="2.6"/>`; const lp = real[real.length-1]; g += `<circle cx="${X(lp[0])}" cy="${Y(lp[1])}" r="4" fill="${cR}"/><text x="${Math.min(X(lp[0]) + 6, W - 60)}" y="${Y(lp[1]) - 8}" font-size="${fs + 1}" font-weight="700" fill="${T.val}">${nf(Math.round(lp[1]))}</text>`; }
@@ -2732,6 +2771,7 @@ $('bTheme').onclick = () => {
 paintThemeBtn();
 applyAppearance();
 rebuildDays(); if (iDay >= DAYS.length) iDay = DAYS.length - 1;
+if (PILOT) { $('v2tag').hidden = false; document.title += ' · V2'; $('pubFile').textContent = 'data_v2.json'; $('pubTv').textContent = 'tv_v2.html'; }
 initControls(); render(); renderExcl(); renderXtra(); showTab(TV_ONLY ? 'painel' : location.hash.slice(1));
 
 /* ---------- site (GitHub Pages): publicar e ler data.json ---------- */
@@ -2747,7 +2787,7 @@ async function pubRun(auto){
   const c = pubCfg(), msg = t => { $('pubMsg').textContent = t; };
   if (!c.repo || !c.tok) { if (auto) return; msg('Preencha o repositório e o token.'); return; }
   if (!DATA.days.length) { const t = 'Importe a base antes de publicar.'; auto ? toast(t) : msg(t); return; }
-  const url = `https://api.github.com/repos/${c.repo}/contents/data.json`, br = c.br || 'main';
+  const url = `https://api.github.com/repos/${c.repo}/contents/${PILOT ? 'data_v2.json' : 'data.json'}`, br = c.br || 'main';
   const H = {Authorization:'Bearer ' + c.tok, Accept:'application/vnd.github+json', 'X-GitHub-Api-Version':'2022-11-28'};
   try {
     msg('Publicando…'); if (auto) toast('Publicando no site…');
@@ -2771,7 +2811,7 @@ function pubApply(P){
   return true;
 }
 async function pubFetch(){
-  try { const r = await fetch('data.json?t=' + Date.now(), {cache:'no-store'}); if (!r.ok) return null; return await r.json(); } catch(e) { return null; }
+  try { const r = await fetch((PILOT ? 'data_v2.json' : 'data.json') + '?t=' + Date.now(), {cache:'no-store'}); if (!r.ok) return null; return await r.json(); } catch(e) { return null; }
 }
 if (GH) {
   if (!TV_ONLY) {
