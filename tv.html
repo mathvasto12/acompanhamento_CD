@@ -2536,10 +2536,13 @@ function renderCurve(d, ref){
   const t0 = Date.parse(D + 'T04:00:00Z'), t1 = V2 ? Date.parse(planDT(D, '09:00 D+1') + 'Z') : Date.parse(D + 'T23:59:00Z'), step = 15 * 60000;
   const tEnd = d.today ? Math.min(t1, Date.parse(ref + 'Z')) : t1;
   const pts = []; let carry = 0; const B = [];
-  WL.forEach(w => (cv[w] || []).forEach(([k, q]) => { const t = Date.parse(k + ':00Z'); if (t < t0) carry += q; else B.push([t, q]); }));
-  let antQ = 0; if (!wave) (d.cva || []).forEach(([k, q]) => { if (Date.parse(k + ':00Z') <= tEnd + step) antQ += q; });
-  let foraQ = 0; // produção real do dia: soma o que foi separado para lojas fora do plano (antecipadas, atrasadas, extras)
-  if (!wave) (d.cvx || []).forEach(([k, q]) => { const t = Date.parse(k + ':00Z'); if (t > tEnd + step) return; foraQ += q; if (t < t0) carry += q; else B.push([t, q]); });
+  // produção do dia: tudo o que foi separado entre 00h e 24h do dia (plano do dia, antecipadas para os próximos dias, atrasadas e extras);
+  // o que foi separado em dias anteriores para o plano de hoje não entra
+  const dayS = Date.parse(D + 'T00:00:00Z'), dayE = dayS + 86400000; let planQ = 0, antQ = 0, foraQ = 0;
+  const add = (k, q, kind) => { const t = Date.parse(k + ':00Z'); if (t < dayS || t >= dayE || t > tEnd + step) return;
+    if (kind === 'p') planQ += q; else if (kind === 'a') antQ += q; else foraQ += q; if (t < t0) carry += q; else B.push([t, q]); };
+  WL.forEach(w => (cv[w] || []).forEach(([k, q]) => add(k, q, 'p')));
+  if (!wave) { (d.cvx || []).forEach(([k, q]) => add(k, q, 'x')); (d.cva || []).forEach(([k, q]) => add(k, q, 'a')); }
   B.sort((a, b) => a[0] - b[0]);
   const meta = WL.map(w => { const S = schedFor(D, w), ws = d.stores.filter(s => s.o === w);
     const P = ws.reduce((a, s) => a + (s.pc || 0), 0); const a = S.rel && Date.parse(planDT(D, S.rel) + 'Z'), b = S.fim && Date.parse(planDT(D, S.fim) + 'Z');
@@ -2572,7 +2575,7 @@ function renderCurve(d, ref){
     g += `<rect x="${X(t)}" y="${m.t}" width="${iw * 30 / (20 * 60)}" height="${ih}" fill="transparent" data-tip="${new Date(t).toISOString().slice(11,16)} · realizado ${r && t <= tEnd ? nf(Math.round(r[1])) : '—'} · meta ${gl ? nf(Math.round(gl[1])) : '—'} peças"/>`; }
   g += '</svg>';
   const lastR = real.length ? real[real.length-1][1] : 0, metaNow = metaAt(tEnd);
-  g += `<div class="cv-lg"><span><svg width="22" height="6"><line x1="0" x2="22" y1="3" y2="3" stroke="${cR}" stroke-width="3"/></svg>Realizado ${nf(Math.round(lastR))}${foraQ ? ` (plano ${nf(Math.round(lastR - foraQ))} + fora do plano ${nf(Math.round(foraQ))})` : ''}${antQ ? ` · sem ${nf(Math.round(antQ))} peças antecipadas para os próximos dias` : ''}</span><span><svg width="22" height="6"><line x1="0" x2="22" y1="3" y2="3" stroke="${cM}" stroke-width="2" stroke-dasharray="6 4"/></svg>Meta ${nf(Math.round(metaNow))} de ${nf(totP)}</span>${carry ? `<span>${nf(Math.round(carry))} peças separadas antes das 04h</span>` : ''}${(() => {
+  g += `<div class="cv-lg"><span><svg width="22" height="6"><line x1="0" x2="22" y1="3" y2="3" stroke="${cR}" stroke-width="3"/></svg>Realizado no dia ${nf(Math.round(lastR))}${antQ || foraQ ? ` (plano do dia ${nf(Math.round(planQ))}${antQ ? ` + antecipadas p/ próximos dias ${nf(Math.round(antQ))}` : ''}${foraQ ? ` + outros fora do plano ${nf(Math.round(foraQ))}` : ''})` : ''}</span><span><svg width="22" height="6"><line x1="0" x2="22" y1="3" y2="3" stroke="${cM}" stroke-width="2" stroke-dasharray="6 4"/></svg>Meta ${nf(Math.round(metaNow))} de ${nf(totP)}</span>${carry ? `<span>${nf(Math.round(carry))} peças separadas entre 00h e 04h</span>` : ''}${(() => {
     const A = d.stores.filter(s => s.an && (!wave || s.o === wave)); if (!A.length) return '';
     const q = A.reduce((t, s) => t + (s.pq || s.pc || 0), 0), dias = [...new Set(A.map(s => dm(s.an)))].join(', ');
     return `<span class="cv-an">↑ ${A.length} loja${A.length > 1 ? 's' : ''} antecipada${A.length > 1 ? 's' : ''} (expedida${A.length > 1 ? 's' : ''} em ${dias})${q ? ` · ${nf(Math.round(q))} peças separadas` : ''}</span>`; })()}</div>`;
