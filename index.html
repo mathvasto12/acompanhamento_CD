@@ -114,6 +114,7 @@ body.empty.tv .wrap{height:auto}
 .wave .t{align-items:baseline;gap:8px}
 .wave .sched{display:inline-flex;gap:10px;font-size:11px;color:var(--muted);white-space:nowrap}
 .wave .sched b{color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}
+.v2tag[hidden]{display:none!important}
 .v2tag{display:inline-block;vertical-align:middle;font-size:.42em;font-weight:800;letter-spacing:.06em;padding:3px 8px;border-radius:5px;background:#F47B20;color:#fff;margin-left:6px}
 .cv-an{color:var(--good-ink);font-weight:700}
 .wave .wan{font-size:11.5px;font-weight:700;color:var(--good-ink);margin:-2px 0 4px}
@@ -1921,7 +1922,7 @@ const dmhm = iso => `${iso.slice(8,10)}/${iso.slice(5,7)} ${iso.slice(11,16)}`;
 
 /* Mesmas regras do painel: expedida no dia, situação das não expedidas, fora do plano */
 let CONS = {}; // pedido -> término da consolidação (serial do Excel), vindo da aba "Consolidação"
-function computeDays(oh, agg, PLAN){
+function computeDays(oh, agg, PLAN, refDay){
   const ships = oh.filter(r => r.st === 'S' && r.ship);
   if (!ships.length) throw new Error('Nenhum pedido expedido (status S) na aba Ciclo do Pedido.');
   const last = ships.reduce((m, r) => r.ship > m ? r.ship : m, '');
@@ -1936,6 +1937,9 @@ function computeDays(oh, agg, PLAN){
   let all = Object.keys(byDay).sort(); let k = 0;
   while (k < all.length - 1 && Object.keys(byDay[all[k]]).length < 10) k++;
   all = all.slice(k);
+  // dia de hoje (data da base) entra mesmo sem nenhuma expedição ainda, assim como dias de plano no meio
+  if (refDay && all.length && refDay > all[all.length - 1]) { for (let x = addDays(all[all.length - 1], 1); x <= refDay; x = addDays(x, 1)) if (x === refDay || (wdOf(x) >= 1 && wdOf(x) <= 6 && (PLAN[wdOf(x) - 1] || []).length)) all.push(x); }
+  const todayD = refDay && refDay > last.slice(0,10) ? refDay : last.slice(0,10);
   const nextPlanned = (c, D) => { for (let i = 1; i < 15; i++) { const x = addDays(D, i); if (planOf(x).some(p => p.c === c)) return x; } return addDays(D, 14); };
   // lojas com plano em mais de um dia, em lanes diferentes: a lane do pedido (oh_pack_subzone) diz de qual dia do plano ele é
   const laneNo = x => { const m = /LN0*(\d+)/i.exec(x || ''); return m ? +m[1] : null; };
@@ -2015,7 +2019,7 @@ function computeDays(oh, agg, PLAN){
     }).sort((a, b) => a.ts.localeCompare(b.ts));
     const allT = Object.values(sd).flat().map(r => r.ship).sort();
     const cv = {}; Object.keys(curve).forEach(w => { cv[w] = Object.keys(curve[w]).map(Number).sort((a, b) => a - b).map(k => [toIso(k / 96).slice(0,16), Math.round(curve[w][k])]); });
-    return {d:D, wd:WDN[wdOf(D)], today:D === last.slice(0,10), last:allT.length ? hm(allT[allT.length-1]) : null, tot:Object.keys(sd).length, stores, fora, cv};
+    return {d:D, wd:WDN[wdOf(D)], today:D === todayD, last:allT.length ? hm(allT[allT.length-1]) : null, tot:Object.keys(sd).length, stores, fora, cv};
   });
   // separação fora do plano do dia: cvx = atrasadas, extras e demais; cva = antecipadas (pedidos de um próximo dia do plano)
   const usedBy = {}; DD.forEach((d, i) => UO[i].forEach(o => { if (!(o in usedBy)) usedBy[o] = d.d; }));
@@ -2175,7 +2179,7 @@ async function importWorkbook(file, progress){
   }
   progress('Calculando o painel…', 99);
   await new Promise(r => setTimeout(r, 0));
-  const res = computeDays(oh, agg, newPlan || DATA.plan);
+  const res = computeDays(oh, agg, newPlan || DATA.plan, opsMax ? toIso(opsMax).slice(0,10) : null);
   const refIso = [res.lastShip, opsMax ? toIso(opsMax) : ''].sort().pop();
   const openOrd = oh.filter(r => r.st === 'I').length, openNoLines = oh.filter(r => r.st === 'I' && !agg[r.ord]).length;
   const hasQty = Object.values(agg).some(a => a[2] > 0);
