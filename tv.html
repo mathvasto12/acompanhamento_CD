@@ -524,7 +524,7 @@ body.tv .section h2{font-size:clamp(14px,1.05vw,19px)}
       <button id="bPdf" type="button" hidden>PDF</button>
       <button id="bXls" type="button" hidden title="Resumo diário de todos os dias da base, com atrasadas e antecipadas">Excel</button>
       <button id="bKpi" type="button" title="KPIs por semana fiscal em Excel: dia correto vs plano, total expedido, atrasadas, antecipadas, aderência, on time, peças e linhas">KPIs semanais</button>
-      <button id="bWr" type="button" title="Slide semanal &quot;Outbound – Produtividade e Atendimento vs Plano&quot;: produção total por dia e evolução diária das lojas">Weekly review</button>
+      <button id="bWr" type="button" title="Slide semanal &quot;Outbound – Produção e Atendimento vs Plano&quot;: produção total por dia e evolução diária das lojas">Weekly review</button>
       <button id="bOtd" type="button" title="Slide &quot;Acompanhamento de plano &amp; OTD&quot; com o gráfico de evolução diária de cada semana escolhida">Plano &amp; OTD</button>
       <button id="bRep" type="button" class="primary" title="Relatório dos dias escolhidos com as telas da TV e a evolução diária (Excel, PDF ou imagem)">Relatório</button>
     </div>
@@ -728,7 +728,7 @@ body.tv .section h2{font-size:clamp(14px,1.05vw,19px)}
 </div></div>
 <div class="modal" id="mWr" role="dialog" aria-modal="true" aria-labelledby="mWrT"><div class="box rbox">
   <h3 id="mWrT">Weekly review</h3>
-  <div class="msg">Slide "Outbound – Produtividade e Atendimento vs Plano" em PowerPoint, um por semana fiscal escolhida: produção total por dia (peças separadas no dia, do plano e fora do plano) e a evolução diária das lojas atendidas.</div>
+  <div class="msg">Slide "Outbound – Produção e Atendimento vs Plano" em PowerPoint, um por semana fiscal escolhida: produção total por dia (peças separadas no dia, do plano e fora do plano) e a evolução diária das lojas atendidas.</div>
   <div class="rquick" id="wrQuick"><button type="button" data-q="last">Última semana</button><button type="button" data-q="all">Todas</button><button type="button" data-q="none">Limpar</button><span id="wrN"></span></div>
   <div class="rdays" id="wrWeeks"></div>
   <div class="msg" id="wrMsg"></div>
@@ -1540,7 +1540,7 @@ $('otdGo').onclick = async () => {
   finally { holder.remove(); if (keepTheme !== 'light') { document.documentElement.dataset.theme = keepTheme; applyAppearance(); render(); } btn.disabled = false; }
 };
 
-/* ---------- Weekly review: OUTBOUND – PRODUTIVIDADE e ATENDIMENTO vs PLANO ---------- */
+/* ---------- Weekly review: OUTBOUND – PRODUÇÃO e ATENDIMENTO vs PLANO ---------- */
 // produção total do dia: peças separadas no dia, de pedidos do plano e de fora do plano
 function prodDay(i){
   const d = DAYS[i], D = d.d; let q = 0;
@@ -1571,7 +1571,7 @@ $('wrGo').onclick = async () => {
     const h2c = await lib('h2c'), P = await lib('ppt');
     if (keepTheme !== 'light') { document.documentElement.dataset.theme = 'light'; applyAppearance(); }
     document.body.appendChild(holder);
-    const pptx = new P(); pptx.layout = 'LAYOUT_WIDE'; pptx.title = 'Outbound – Produtividade e Atendimento vs Plano';
+    const pptx = new P(); pptx.layout = 'LAYOUT_WIDE'; pptx.title = 'Outbound – Produção e Atendimento vs Plano';
     const FONT = 'Calibri', INK = '1A1A1A', INK2 = '595959', ORANGE = 'F47B20', TEAL = '1A8A8A', GRID = 'D9D9D9';
     const LG = lightLogo(), R = evoRows(), xo = extraOff();
     for (const w of W) {
@@ -1592,7 +1592,7 @@ $('wrGo').onclick = async () => {
       s.addShape(pptx.ShapeType.rect, {x:0, y:0, w:13.333, h:1.02, fill:{color:'000000'}, line:{color:'000000'}});
       s.addShape(pptx.ShapeType.rect, {x:0, y:1.02, w:13.333, h:.07, fill:{color:ORANGE}, line:{color:ORANGE}});
       s.addText('WEEKLY REVIEW', {x:.95, y:.2, w:8, h:.25, fontFace:FONT, fontSize:10.5, bold:true, color:'B8C2CC', charSpacing:4, margin:0, isTextBox:true});
-      s.addText(`Outbound – produtividade e atendimento vs plano · ${per}`, {x:.95, y:.46, w:11.9, h:.5, fontFace:FONT, fontSize:26, bold:true, color:'FFFFFF', margin:0, isTextBox:true});
+      s.addText(`Outbound – produção e atendimento vs plano · ${per}`, {x:.95, y:.46, w:11.9, h:.5, fontFace:FONT, fontSize:26, bold:true, color:'FFFFFF', margin:0, isTextBox:true});
       const card = (x, y, w, h, k, v, sub, col) => {
         s.addShape(pptx.ShapeType.roundRect, {x, y, w, h, fill:{color:CARD}, line:{color:CARD}, rectRadius:.05});
         s.addText(k, {x:x + .13, y:y + .07, w:w - .2, h:.22, fontFace:FONT, fontSize:10.5, color:'404040', margin:0, isTextBox:true});
@@ -1606,7 +1606,7 @@ $('wrGo').onclick = async () => {
       card(LX, CY, lc, CH, 'Peças separadas na semana', nf(totQ), `${opDays} dia(s) de operação · plano + fora do plano`);
       card(LX + lc + .15, CY, lc, CH, 'Média por dia', nf(avgQ), peak ? `pico: ${peak.d.wd} ${dm(peak.d.d)} · ${nf(peak.q)}` : '');
       if (prod.length) s.addChart(pptx.ChartType.bar, [{name:'Produção total', labels:prod.map(x => `${x.d.wd} ${dm(x.d.d)}${x.d.today ? '*' : ''}`), values:prod.map(x => x.q)}],
-        {x:LX - .05, y:2.55, w:LW + .1, h:3.7, barDir:'col', barGapWidthPct:55, chartColors:['D9540B'], showValue:true, dataLabelPosition:'outEnd', dataLabelFormatCode:'#,##0.0,"k"',
+        {x:LX - .05, y:2.55, w:LW + .1, h:3.7, barDir:'col', barGapWidthPct:55, chartColors:['D9540B'], showValue:true, dataLabelPosition:'outEnd', dataLabelFormatCode:'[>=1000]#,##0.0,"k";#,##0',
          dataLabelFontFace:FONT, dataLabelFontSize:12, dataLabelFontBold:true, dataLabelColor:INK, valAxisHidden:true, valGridLine:{style:'none'}, catGridLine:{style:'none'},
          catAxisLabelFontSize:11, catAxisLabelColor:'404040', catAxisLabelFontFace:FONT, catAxisLineShow:true, catAxisLineColor:'BFBFBF', showLegend:false, valAxisMinVal:0});
       else s.addText('Sem separação registrada na semana.', {x:LX, y:4, w:LW, h:.4, fontFace:FONT, fontSize:12, color:INK2, align:'center', isTextBox:true});
@@ -1629,7 +1629,7 @@ $('wrGo').onclick = async () => {
       }
       s.addText(`Fonte: Acompanhamento de Pedido · ${per} (${dm(w.ws)}–${dm(addDays(w.ws, 6))}) · última expedição ${DATA.lastShip} · produção = peças separadas no dia (pedidos do plano e fora do plano)${EXCL.size ? ` · ${EXCL.size} loja(s) desconsiderada(s)` : ''}${xo ? ` · ${xo} pedido(s) extra(s) desconsiderado(s)` : ''}${idx.some(i => DAYS[i].today) ? ' · * dia em andamento' : ''}. Meta de lojas: seg a qui 36 · sex 32.`,
         {x:LX, y:6.36, w:12.43, h:.22, fontFace:FONT, fontSize:8.5, color:INK2, margin:0, isTextBox:true});
-      s.addText([{text:'Key takeaway: ', options:{bold:true, color:ORANGE}}, {text:kt, options:{color:'262626'}}], {x:LX, y:6.72, w:10.1, h:.55, fontFace:FONT, fontSize:11.5, valign:'top', margin:0, isTextBox:true});
+      s.addText([{text:'Key takeaway: ', options:{bold:true, color:ORANGE}}, {text:kt, options:{color:'262626'}}], {x:LX, y:6.72, w:9.85, h:.55, fontFace:FONT, fontSize:11.5, valign:'top', margin:0, isTextBox:true});
       if (LG) { const lh = .34, lw = Math.min(2.4, lh * LG.w / LG.h); s.addImage({data:LG.src.replace(/^data:/, ''), x:12.88 - lw, y:6.78, w:lw, h:lh}); }
     }
     const blob = await pptx.write({outputType:'blob'});
