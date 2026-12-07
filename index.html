@@ -580,6 +580,7 @@ body.tv .section h2{font-size:clamp(14px,1.05vw,19px)}
     <div class="section gridsec tvp" data-p="1">
       <h2>Ondas e lanes <span class="aside" id="gridAside"></span></h2>
       <div class="gridwrap" id="grid"></div>
+      <div id="ahead"></div>
       <div class="legend">
         <span><i class="sw" style="background:var(--good)"></i>✓ Expedida no dia</span>
         <span><i class="sw" style="background:var(--late)"></i>● Em andamento (pedido em processo)</span>
@@ -745,7 +746,7 @@ const BASE = JSON.parse(document.getElementById('data').textContent);
 const PILOT = /*__V2__*/false; // cópia piloto (v2.html): selo, base salva e data_v2.json separados
 const V2 = true; // janelas das ondas W01 06–14 · W02 09–18 · W03 14–22 · W04 16–08:30 D+1 (vale para o painel principal e o piloto)
 const STORE_KEY = PILOT ? 'acp-pedido-base-p2' : 'acp-pedido-base';
-const SCHEMA = 13; // sobe quando o cálculo muda: bases importadas em versões antigas são descartadas
+const SCHEMA = 14; // sobe quando o cálculo muda: bases importadas em versões antigas são descartadas
 let STALE_IMPORT = false;
 const CRONO_KEY = 'acp-cronograma';
 let CRONO_SRC = null;
@@ -1046,7 +1047,9 @@ function render(){
 
   // grid
   $('gridAside').textContent = sat ? '' : 'uma coluna por posição na onda · lane do cronograma';
-  if (sat) $('grid').innerHTML = '<div class="empty-msg">Sem cronograma neste dia.</div>';
+  // sábado/domingo (sem cronograma): mostra os blocos das lojas dos próximos dias antecipadas até aqui
+  if (sat) { $('grid').innerHTML = '<div class="empty-msg">Sem cronograma neste dia.</div>'; renderAhead(d); } else { $('ahead').innerHTML = ''; $('ahead').className = ''; }
+  if (sat) {}
   else $('grid').innerHTML = WLIST().filter(w => !wave || w === wave).map(w => {
     const ws = d.stores.concat(d.excl || []).filter(s => s.o === w).sort((a,b) => a.l - b.l);
     if (!ws.length) return `<div class="grid-row w5row"><div class="wl"><b>Onda ${w}</b>${esc(WAVES[w] || 'a definir')}</div><div class="w5msg">${w === 5 ? 'Onda 5 em implantação: nenhuma loja programada no cronograma.' : 'Nenhuma loja nesta onda neste dia.'}</div></div>`;
