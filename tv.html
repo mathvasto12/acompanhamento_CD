@@ -757,7 +757,7 @@ const BASE = JSON.parse(document.getElementById('data').textContent);
 const PILOT = /*__V2__*/false; // cópia piloto (v2.html): selo, base salva e data_v2.json separados
 const V2 = true; // janelas das ondas W01 06–14 · W02 09–18 · W03 14–22 · W04 16–08:30 D+1 (vale para o painel principal e o piloto)
 const STORE_KEY = PILOT ? 'acp-pedido-base-p2' : 'acp-pedido-base';
-const SCHEMA = 15; // sobe quando o cálculo muda: bases importadas em versões antigas são descartadas
+const SCHEMA = 16; // sobe quando o cálculo muda: bases importadas em versões antigas são descartadas
 let STALE_IMPORT = false;
 const CRONO_KEY = 'acp-cronograma';
 let CRONO_SRC = null;
@@ -1516,8 +1516,11 @@ $('otdGo').onclick = async () => {
     s.addText('Acompanhamento de plano & OTD', {x:.55, y:.24, w:10.2, h:.45, fontFace:FONT, fontSize:20, bold:true, color:INK, isTextBox:true});
     s.addText(`${per} · CD Outbound`, {x:.55, y:.64, w:10.2, h:.28, fontFace:FONT, fontSize:11, color:INK2, isTextBox:true});
     const pct = plan ? Math.round(100 * okA / plan) : null;
+    // fechamento do período: só as antecipações de lojas planejadas DEPOIS do período (as de dentro do período já estão na aderência)
+    const lastD = DAYS[sel[sel.length - 1]].d, antDays = new Set(); let antNx = 0;
+    rows.forEach(r => foraClass(r.i).forEach(v => { if (v.k === 'antec' && v.n && v.n > lastD) { antNx++; antDays.add(v.n); } }));
     const cards = [['Aderência ao plano', pct == null ? '—' : pct + '%', plan ? `${okA} de ${plan} lojas do plano atendidas${antP ? ` (${antP} antecipadas)` : ''}` : 'sem plano no período', pct == null ? INK2 : pct >= 95 ? '1F8A4C' : pct >= 80 ? 'B7791F' : 'C0352C'],
-      ['Pedidos atrasados', String(sum('atras')), 'saíram depois do dia previsto', INK], ['Pedidos antecipados', String(sum('antec')), 'pedido do próximo dia do plano', INK],
+      ['Pedidos atrasados', String(sum('atras')), 'saíram depois do dia previsto', INK], ['Pedidos antecipados', String(antNx), antNx ? `lojas da semana seguinte já expedidas (${[...antDays].sort().map(x => WDN[wdOf(x)] + ' ' + dm(x)).join(', ')})` : 'nenhuma loja do período seguinte já expedida', INK],
       ['Total de pedidos realizados', String(sum('tot')), 'lojas expedidas no período', INK]];
     const cw = (12.33 - .2 * 3) / 4;
     cards.forEach(([k, v, h, col], j) => { const x = .5 + j * (cw + .2);
@@ -2060,7 +2063,7 @@ function computeDays(oh, agg, PLAN, refDay, CX){
       const laterR = ships.filter(r => r.c === p.c && opDay(r) > D && r.ship.slice(0,10) < nx && (!multi(p.c) || ownW(r) === wdD)).sort((a, b) => a.ship.localeCompare(b.ship));
       const later = laterR.map(r => r.ship);
       const ofDay = r => !multi(p.c) || ownW(r) == null || ownW(r) === wdD; // loja com plano em 2 dias: só pedidos da lane deste dia
-      const proc = oh.filter(r => r.c === p.c && r.st === 'I' && r.rel && r.rel > startW && r.rel <= endD && ofDay(r));
+      const proc = oh.filter(r => r.c === p.c && r.st === 'I' && r.rel && r.rel > startW && r.rel <= endD && (!r.sd || r.sd > startW) && ofDay(r));
       const pend = oh.filter(r => r.c === p.c && r.st === 'R' && r.sd && r.sd > startW && r.sd <= endD && ofDay(r));
       const canc = (CX || []).filter(r => r.c === p.c && r.sd && r.sd > startW && r.sd <= endD && ofDay(r));
       if (later.length) { Object.assign(e, {st:'nao', sit:'depois', det:dmhm(later[0])}); return fill(laterR); }
