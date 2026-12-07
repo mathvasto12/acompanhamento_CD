@@ -124,6 +124,7 @@ body.empty.tv .wrap{height:auto}
 .ahead .ag{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
 .ahead .ag .cell{min-height:0}
 body.tv .ahead .ad{grid-template-columns:110px 1fr}
+.cell.fut{background:var(--empty);border-color:var(--border)} .cell.fut .st{color:var(--muted)}
 .cv-an{color:var(--good-ink);font-weight:700}
 .wave .wan{font-size:11.5px;font-weight:700;color:var(--good-ink);margin:-2px 0 4px}
 body.tv .wave .wan{font-size:clamp(11px,.85vw,14px)}
@@ -579,7 +580,6 @@ body.tv .section h2{font-size:clamp(14px,1.05vw,19px)}
     <div class="section gridsec tvp" data-p="1">
       <h2>Ondas e lanes <span class="aside" id="gridAside"></span></h2>
       <div class="gridwrap" id="grid"></div>
-      <div id="ahead"></div>
       <div class="legend">
         <span><i class="sw" style="background:var(--good)"></i>✓ Expedida no dia</span>
         <span><i class="sw" style="background:var(--late)"></i>● Em andamento (pedido em processo)</span>
@@ -770,7 +770,11 @@ function rebuildDays(){ // aplica lojas desconsideradas e pedidos extras descons
   DAYS = B.map(d => { const fora = d.fora.filter(f => !off(d.d + '|' + f.c)); if (fora.length === d.fora.length) return d;
     const ts = d.stores.filter(s => s.st === 'exp').map(s => s.ts).concat(fora.map(s => s.ts)).sort();
     return {...d, fora, xoff:d.fora.length - fora.length, tot:d.stores.filter(s => s.st === 'exp').length + fora.length, last:ts.length ? ts[ts.length-1].slice(11,16) : null}; });
+  // dias futuros só aparecem se já tiverem loja antecipada ou pedido em processo
+  const drop = new Set(); DAYS.forEach((d, i) => { if (d.future && !antecMap(i).size && !d.stores.some(s => s.st === 'proc')) drop.add(i); });
+  if (drop.size) DAYS = DAYS.filter((_, i) => !drop.has(i));
 }
+const lastReal = () => { for (let i = DAYS.length - 1; i >= 0; i--) if (!DAYS[i].future) return i; return DAYS.length - 1; };
 const extraOff = () => EXTRAS.filter(x => EXX.all || EXX.keys.has(x.key)).length;
 try { (JSON.parse(localStorage.getItem(EXCL_KEY) || '[]') || []).forEach(c => EXCL.add(+c)); } catch(e) {}
 function filterDay(d){
@@ -783,7 +787,7 @@ function metaText(){
   for (let i = 0; i < 5;) { let j = i; while (j + 1 < 5 && n[j+1] === n[i]) j++; o.push((i === j ? nm[i] : nm[i] + '–' + nm[j]) + ' = ' + n[i] + ' lojas'); i = j + 1; }
   return o.join(' · ');
 }
-let DAYS = DATA.days.map(filterDay);
+let DAYS = DATA.days.map(filterDay).filter(d => !d.future);
 const SCHED = V2 ? {1:{rel:'06:00', fim:'14:00'}, 2:{rel:'09:00', fim:'18:00'}, 3:{rel:'14:00', fim:'22:00'}, 4:{rel:'16:00', fim:'08:30 D+1'}, 5:{rel:null, fim:null}}
   : {1:{rel:'06:00', fim:'10:30'}, 2:{rel:'09:00', fim:'13:50'}, 3:{rel:'14:00', fim:'18:00'}, 4:{rel:'16:00', fim:'21:50'}, 5:{rel:null, fim:null}}; // release (Control Desk) e término da separação
 const WAVES = V2 ? {1:'06:00–14:00', 2:'09:00–18:00', 3:'14:00–22:00', 4:'16:00–08:30 D+1', 5:'a definir'} : {1:'06:00–10:30', 2:'09:00–13:50', 3:'14:00–18:00', 4:'16:00–21:50', 5:'a definir'};
@@ -812,9 +816,9 @@ function schedFor(D, w){
 const minDiff = (a, b) => Math.round((Date.parse(a + 'Z') - Date.parse(b + 'Z')) / 60000);
 const fmtDelta = m => { const s = m > 0 ? '+' : m < 0 ? '−' : ''; m = Math.abs(m); return s + (m >= 1440 ? `${Math.floor(m/1440)}d ${Math.floor(m%1440/60)}h` : m >= 60 ? `${Math.floor(m/60)}h${String(m%60).padStart(2,'0')}` : `${m} min`); };
 const tShort = (iso, D) => !iso ? '—' : iso.slice(0,10) === D ? iso.slice(11,16) : `${dm(iso)} ${iso.slice(11,16)}`;
-const refOf = d => d.today ? (DATA.refIso || (d.d + 'T23:59:59')) : V2 ? (planDT(d.d, '08:59 D+1').slice(0,16) + ':59') : (d.d + 'T23:59:59');
+const refOf = d => d.today || d.future ? (DATA.refIso || (d.d + 'T23:59:59')) : V2 ? (planDT(d.d, '08:59 D+1').slice(0,16) + ':59') : (d.d + 'T23:59:59');
 const WDL = {dom:'domingo', seg:'segunda',ter:'terça',qua:'quarta',qui:'quinta',sex:'sexta','sáb':'sábado'};
-let iDay = DAYS.length - 1, wave = 0;
+let iDay = lastReal(), wave = 0;
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -895,8 +899,9 @@ function cellText(s, D){
   if (s.an) return '↑ antecipado ' + anTxt(s);
   if (s.sit === 'depois') return (lateOtherOk(s.o) ? '◷ exp. ' : '✕ exp. ') + s.det;
   if (s.sit === 'proc') return '● ' + (s.pct == null ? 'em processo' : s.pct + '% coletado');
-  if (s.sit === 'pend') return '✕ pendente';
-  return '✕ sem pedido';
+  const fut = DAYS[iDay] && DAYS[iDay].future;
+  if (s.sit === 'pend') return fut ? '○ pendente' : '✕ pendente';
+  return fut ? '○ aguardando pedido' : '✕ sem pedido';
 }
 
 /* Lojas fora do plano do dia: atrasada (o último dia planejado, até 6 dias antes, passou sem expedição),
@@ -947,7 +952,7 @@ function fillDays(){
   const sel = $('day'); sel.innerHTML = '';
   DAYS.forEach((d,i) => {
     const o = document.createElement('option'); o.value = i;
-    o.textContent = dayLabel(d) + (d.today ? ' · em andamento' : '') + (d.stores.length ? '' : ' · sem plano');
+    o.textContent = dayLabel(d) + (d.today ? ' · em andamento' : '') + (d.future ? ' · próximo dia (antecipação)' : '') + (d.stores.length ? '' : ' · sem plano');
     sel.appendChild(o);
   });
 }
@@ -1041,7 +1046,6 @@ function render(){
 
   // grid
   $('gridAside').textContent = sat ? '' : 'uma coluna por posição na onda · lane do cronograma';
-  renderAhead(d);
   if (sat) $('grid').innerHTML = '<div class="empty-msg">Sem cronograma neste dia.</div>';
   else $('grid').innerHTML = WLIST().filter(w => !wave || w === wave).map(w => {
     const ws = d.stores.concat(d.excl || []).filter(s => s.o === w).sort((a,b) => a.l - b.l);
@@ -1052,7 +1056,7 @@ function render(){
       if (!s) { cells.push('<div class="cell empty"></div>'); continue; }
       const off = EXCL.has(s.c), lx = lastTxt(s);
       const lxLine = '';
-      cells.push(`<div class="cell ${off ? 'off' : s.an ? 'exp ant' : shipCls(s, d.d)}" data-tip="${esc(s.c + ' – ' + s.n + ' · LN' + String(s.l).padStart(2,'0') + ' · ' + (off ? 'desconsiderada no painel' : sitText(s)))}">
+      cells.push(`<div class="cell ${off ? 'off' : s.an ? 'exp ant' : d.future && s.st === 'nao' ? 'fut' : shipCls(s, d.d)}" data-tip="${esc(s.c + ' – ' + s.n + ' · LN' + String(s.l).padStart(2,'0') + ' · ' + (off ? 'desconsiderada no painel' : sitText(s)))}">
         <div class="ln"><span>LN${String(s.l).padStart(2,'0')}</span><span>${s.c}</span></div>
         <div class="nm">${esc(s.n)}</div><div class="st">${off ? '⊘ desconsiderada' : esc(cellText(s, d.d))}</div>${off ? '' : lxLine}</div>`);
     }
@@ -1126,7 +1130,8 @@ const metaDia = d => META_DIA[wdOf(d.d)] || null;
 const STK = () => isDark()
   ? {seg:'#5577e6', ter:'#0fa38f', qua:'#9a72d8', qui:'#b97f20', sex:'#d4639a', antec:'#3caa6a', atras:'#c0352c', out:'#6b6b6b', sel:'rgba(255,255,255,.06)'}
   : {seg:'#2f6fd0', ter:'#0f9aa0', qua:'#8a5cc7', qui:'#b87a0a', sex:'#cf4f8b', antec:'#34a865', atras:'#a8231b', out:'#9aa7b6', sel:'rgba(27,48,71,.06)'};
-function evoRows(){
+const evoRows = () => evoRows0().filter(r => r && !DAYS[r.i].future);
+function evoRows0(){
   const WDx = ['dom','seg','ter','qua','qui','sex','sáb'];
   return DAYS.map((d, i) => { const m = foraClass(i), ok = d.stores.filter(s => s.st === 'exp').length;
     const antO = {}, atrO = {}, extO = {}; let antec = 0, atras = 0, extra = 0, out = 0;
@@ -1356,7 +1361,7 @@ function fiscalOf(iso){
 }
 function kpiWeeks(){
   const m = new Map();
-  DAYS.forEach((d, i) => { const f = fiscalOf(d.d), k = f.fy + '-' + f.wk; if (!m.has(k)) m.set(k, {...f, key:k, idx:[]}); m.get(k).idx.push(i); });
+  DAYS.forEach((d, i) => { if (d.future) return; const f = fiscalOf(d.d), k = f.fy + '-' + f.wk; if (!m.has(k)) m.set(k, {...f, key:k, idx:[]}); m.get(k).idx.push(i); });
   return [...m.values()].sort((a, b) => a.ws.localeCompare(b.ws));
 }
 function kpiDay(i){
@@ -1433,14 +1438,14 @@ $('kpiGo').onclick = async () => {
 /* ---------- Slide "Acompanhamento de plano & OTD" (evolução diária dos dias escolhidos) ---------- */
 let otdSel = new Set();
 function otdPaint(){
-  $('otdDays').innerHTML = DAYS.map((d, i) => `<label class="${otdSel.has(i) ? 'on' : ''}"><input type="checkbox" data-i="${i}" ${otdSel.has(i) ? 'checked' : ''}><span>${d.wd} ${dm(d.d)}${d.today ? ' <small>parcial</small>' : ''}</span></label>`).join('');
+  $('otdDays').innerHTML = DAYS.map((d, i) => d.future ? '' : `<label class="${otdSel.has(i) ? 'on' : ''}"><input type="checkbox" data-i="${i}" ${otdSel.has(i) ? 'checked' : ''}><span>${d.wd} ${dm(d.d)}${d.today ? ' <small>parcial</small>' : ''}</span></label>`).join('');
   $('otdDays').querySelectorAll('input').forEach(cb => cb.onchange = () => { const i = +cb.dataset.i; cb.checked ? otdSel.add(i) : otdSel.delete(i); $('otdMsg').textContent = ''; otdPaint(); });
   $('otdN').textContent = otdSel.size ? `${otdSel.size} dia(s) selecionado(s)` : 'nenhum dia selecionado';
 }
 const otdLastWeek = () => { const W = kpiWeeks().filter(w => w.idx.some(i => DAYS[i].stores.length)); return new Set(W.length ? W[W.length - 1].idx : []); }; // última semana com dias de plano
 $('bOtd').onclick = () => { if (!otdSel.size || [...otdSel].some(i => i >= DAYS.length)) otdSel = otdLastWeek(); $('otdMsg').textContent = ''; otdPaint(); $('mOtd').classList.add('on'); };
 $('otdClose').onclick = () => $('mOtd').classList.remove('on');
-document.querySelectorAll('#otdQuick button').forEach(b => b.onclick = () => { const q = b.dataset.q, all = DAYS.map((_, i) => i);
+document.querySelectorAll('#otdQuick button').forEach(b => b.onclick = () => { const q = b.dataset.q, all = DAYS.map((_, i) => i).filter(i => !DAYS[i].future);
   otdSel = q === 'wk' ? otdLastWeek() : q === '7' ? new Set(all.slice(-7)) : q === 'all' ? new Set(all) : new Set(); $('otdMsg').textContent = ''; otdPaint(); });
 $('otdGo').onclick = async () => {
   const sel = [...otdSel].filter(i => i >= 0 && i < DAYS.length).sort((a, b) => a - b);
@@ -1602,7 +1607,7 @@ $('wrGo').onclick = async () => {
 /* ---------- Relatório por dias (telas da TV + evolução diária) ---------- */
 let repSel = new Set();
 function repPaint(){
-  $('repDays').innerHTML = DAYS.map((d, i) => `<label class="${repSel.has(i) ? 'on' : ''}"><input type="checkbox" data-i="${i}" ${repSel.has(i) ? 'checked' : ''}><span>${d.wd} ${dm(d.d)}${d.today ? ' <small>parcial</small>' : ''}</span></label>`).join('');
+  $('repDays').innerHTML = DAYS.map((d, i) => d.future ? '' : `<label class="${repSel.has(i) ? 'on' : ''}"><input type="checkbox" data-i="${i}" ${repSel.has(i) ? 'checked' : ''}><span>${d.wd} ${dm(d.d)}${d.today ? ' <small>parcial</small>' : ''}</span></label>`).join('');
   $('repDays').querySelectorAll('input').forEach(cb => cb.onchange = () => { const i = +cb.dataset.i; cb.checked ? repSel.add(i) : repSel.delete(i); repPaint(); });
   $('repN').textContent = repSel.size ? `${repSel.size} dia(s) selecionado(s)` : 'nenhum dia selecionado';
 }
@@ -1611,7 +1616,8 @@ $('bRep').onclick = repOpen;
 $('repClose').onclick = () => $('mRep').classList.remove('on');
 document.querySelectorAll('.rquick button').forEach(b => b.onclick = () => {
   const q = b.dataset.q, n = DAYS.length;
-  repSel = q === 'all' ? new Set(DAYS.map((_, i) => i)) : q === '7' ? new Set(DAYS.map((_, i) => i).slice(-7)) : q === 'cur' ? new Set([iDay]) : new Set();
+  const RI = DAYS.map((_, i) => i).filter(i => !DAYS[i].future);
+  repSel = q === 'all' ? new Set(RI) : q === '7' ? new Set(RI.slice(-7)) : q === 'cur' ? new Set([iDay]) : new Set();
   repPaint();
 });
 const repNum = v => { const s = String(v ?? '').trim().replace(/\./g, ''); return /^-?\d+$/.test(s) ? +s : (v ?? '').toString().trim(); };
@@ -1816,7 +1822,7 @@ $('bPpt').onclick = e => busy(e.currentTarget, async () => {
     s2.addText([{text:String(v), options:{fontSize:28, bold:true, color:INK}}, ...(p ? [{text:'  ' + p, options:{fontSize:14, bold:true, color:INK2}}] : [])], {x:x+.15, y:1.78, w:2.0, h:.6, fontFace:FONT, valign:'middle'});
   });
   const lab = r => `${dm(r.d)} ${r.wd}`;
-  const all = DAYS, wdDays = DAYS.filter(x => x.stores.length);
+  const all = DAYS.filter(x => !x.future), wdDays = all.filter(x => x.stores.length);
   const combo = (rows, vals, col) => [
     {type:pptx.ChartType.bar, data:[{name:'Realizado', labels:rows.map(lab), values:vals}], options:{chartColors:[col], barGapWidthPct:45, showValue:true, dataLabelFontSize:10, dataLabelColor:INK, dataLabelPosition:'outEnd'}},
     {type:pptx.ChartType.line, data:[{name:'Meta', labels:rows.map(lab), values:rows.map(r => r.stores.length || null)}], options:{chartColors:['8D98A6'], lineSize:1.5, lineDash:'dash', lineDataSymbol:'none', showValue:false}},
@@ -1967,6 +1973,8 @@ function computeDays(oh, agg, PLAN, refDay){
   // dia de hoje (data da base) entra mesmo sem nenhuma expedição ainda, assim como dias de plano no meio
   if (refDay && all.length && refDay > all[all.length - 1]) { for (let x = addDays(all[all.length - 1], 1); x <= refDay; x = addDays(x, 1)) if (x === refDay || (wdOf(x) >= 1 && wdOf(x) <= 6 && (PLAN[wdOf(x) - 1] || []).length)) all.push(x); }
   const todayD = refDay && refDay > last.slice(0,10) ? refDay : last.slice(0,10);
+  // próximos dias do plano (até 3): permitem ver no painel o dia já com as antecipações
+  const FUT = new Set(); for (let x = addDays(todayD, 1), n = 0; n < 3 && x <= addDays(todayD, 7); x = addDays(x, 1)) if (wdOf(x) >= 1 && wdOf(x) <= 6 && (PLAN[wdOf(x) - 1] || []).length) { all.push(x); FUT.add(x); n++; }
   const nextPlanned = (c, D) => { for (let i = 1; i < 15; i++) { const x = addDays(D, i); if (planOf(x).some(p => p.c === c)) return x; } return addDays(D, 14); };
   // lojas com plano em mais de um dia, em lanes diferentes: a lane do pedido (oh_pack_subzone) diz de qual dia do plano ele é
   const laneNo = x => { const m = /LN0*(\d+)/i.exec(x || ''); return m ? +m[1] : null; };
@@ -2047,7 +2055,7 @@ function computeDays(oh, agg, PLAN, refDay){
     }).sort((a, b) => a.ts.localeCompare(b.ts));
     const allT = Object.values(sd).flat().map(r => r.ship).sort();
     const cv = {}; Object.keys(curve).forEach(w => { cv[w] = Object.keys(curve[w]).map(Number).sort((a, b) => a - b).map(k => [toIso(k / 96).slice(0,16), Math.round(curve[w][k])]); });
-    return {d:D, wd:WDN[wdOf(D)], today:D === todayD, last:allT.length ? hm(allT[allT.length-1]) : null, tot:Object.keys(sd).length, stores, fora, cv};
+    return {d:D, wd:WDN[wdOf(D)], today:D === todayD, future:FUT.has(D) || undefined, last:allT.length ? hm(allT[allT.length-1]) : null, tot:Object.keys(sd).length, stores, fora, cv};
   });
   // separação fora do plano do dia: cvx = atrasadas, extras e demais; cva = antecipadas (pedidos de um próximo dia do plano)
   const usedBy = {}; DD.forEach((d, i) => UO[i].forEach(o => { if (!(o in usedBy)) usedBy[o] = d.d; }));
@@ -2242,7 +2250,7 @@ function renderSrc(){
   const r = $('bReset'); if (r) r.onclick = () => { try { localStorage.removeItem(STORE_KEY); } catch(e) {} applyData(BASE); toast('Base original restaurada.'); };
 }
 function applyData(D){
-  DATA = D; rebuildDays(); iDay = DAYS.length - 1; fillDays(); render(); renderExcl(); renderXtra();
+  DATA = D; rebuildDays(); iDay = lastReal(); fillDays(); render(); renderExcl(); renderXtra();
 }
 function modal(on){ $('mImp').classList.toggle('on', on); }
 async function runImport(file){
@@ -2805,7 +2813,7 @@ $('bTheme').onclick = () => {
 
 paintThemeBtn();
 applyAppearance();
-rebuildDays(); if (iDay >= DAYS.length) iDay = DAYS.length - 1;
+rebuildDays(); iDay = lastReal();
 if (PILOT) { $('v2tag').hidden = false; document.title += ' · V2'; $('pubFile').textContent = 'data_v2.json'; $('pubTv').textContent = 'tv_v2.html'; }
 initControls(); render(); renderExcl(); renderXtra(); showTab(TV_ONLY ? 'painel' : location.hash.slice(1));
 
@@ -2840,9 +2848,9 @@ function pubApply(P){
   if (P.schema !== SCHEMA) { if (TV_ONLY) toast('A base publicada é de outra versão do painel: publique de novo pelo computador.'); return false; }
   if (P.plan) { BASE.plan = P.plan; }
   if (TV_ONLY) { EXCL = new Set((P.excl || []).map(Number)); EXX = {all:!!(P.exx && P.exx.all), keys:new Set((P.exx && P.exx.keys) || [])}; }
-  const keep = iDay, n = DAYS.length, wasLast = iDay === n - 1;
+  const keep = iDay, n = DAYS.length, wasLast = iDay === lastReal();
   DATA = {...BASE, ...P.data, plan:BASE.plan, waves:BASE.waves}; PUB_AT = P.pub;
-  rebuildDays(); iDay = wasLast || keep >= DAYS.length ? DAYS.length - 1 : keep; fillDays(); initWaveChips(); render(); renderExcl(); renderXtra();
+  rebuildDays(); iDay = wasLast || keep >= DAYS.length ? lastReal() : keep; fillDays(); initWaveChips(); render(); renderExcl(); renderXtra();
   return true;
 }
 async function pubFetch(){
@@ -2870,7 +2878,7 @@ if (TV_ONLY) {
   document.body.classList.add('tvpage', 'tv'); tvClock(); setInterval(tvClock, 15000); render();
   // a cada 10 min sem interação, volta para o dia mais recente
   let idle = 0; addEventListener('keydown', () => idle = 0); addEventListener('pointerdown', () => idle = 0);
-  setInterval(() => { if (++idle >= 10 && iDay !== DAYS.length - 1) { iDay = DAYS.length - 1; render(); } }, 60000);
+  setInterval(() => { if (++idle >= 10 && iDay !== lastReal()) { iDay = lastReal(); render(); } }, 60000);
 }
 </script>
 </body>
