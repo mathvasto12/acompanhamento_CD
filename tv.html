@@ -1519,15 +1519,15 @@ $('otdGo').onclick = async () => {
     // fechamento do período: só as antecipações de lojas planejadas DEPOIS do período (as de dentro do período já estão na aderência)
     const lastD = DAYS[sel[sel.length - 1]].d, antDays = new Set(); let antNx = 0;
     rows.forEach(r => foraClass(r.i).forEach(v => { if (v.k === 'antec' && v.n && v.n > lastD) { antNx++; antDays.add(v.n); } }));
-    const cards = [['Aderência ao plano', pct == null ? '—' : pct + '%', plan ? `${okA} de ${plan} lojas do plano atendidas${antP ? ` (${antP} antecipadas)` : ''}` : 'sem plano no período', pct == null ? INK2 : pct >= 95 ? '1F8A4C' : pct >= 80 ? 'B7791F' : 'C0352C'],
-      ['Pedidos atrasados', String(sum('atras')), 'saíram depois do dia previsto', INK], ['Pedidos antecipados', String(antNx), antNx ? `lojas da semana seguinte já expedidas (${[...antDays].sort().map(x => WDN[wdOf(x)] + ' ' + dm(x)).join(', ')})` : 'nenhuma loja do período seguinte já expedida', INK],
-      ['Total de pedidos realizados', String(sum('tot')), 'lojas expedidas no período', INK]];
+    const cards = [['Aderência ao plano', pct == null ? '—' : pct + '%', plan ? `${okA} de ${plan} lojas do plano atendidas${antP ? `\nincluindo ${antP} antecipadas` : ''}` : 'sem plano no período', pct == null ? INK2 : pct >= 95 ? '1F8A4C' : pct >= 80 ? 'B7791F' : 'C0352C'],
+      ['Pedidos atrasados', String(sum('atras')), 'saíram depois do dia previsto', INK], ['Pedidos antecipados', String(antNx), antNx ? `lojas da semana seguinte já faturadas\n${[...antDays].sort().map(x => WDN[wdOf(x)] + ' ' + dm(x)).join(', ')}` : 'nenhuma loja do período seguinte já faturada', INK],
+      ['Total de pedidos realizados', String(sum('tot')), 'lojas faturadas no período', INK]];
     const cw = (12.33 - .2 * 3) / 4;
     cards.forEach(([k, v, h, col], j) => { const x = .5 + j * (cw + .2);
       s.addShape(pptx.ShapeType.roundRect, {x, y:1.12, w:cw, h:1.0, fill:{color:'FFFFFF'}, line:{color:'D9E1EA', width:1}, rectRadius:.06});
       s.addText(k.toUpperCase(), {x:x + .18, y:1.2, w:cw - .36, h:.24, fontFace:FONT, fontSize:10, bold:true, color:INK2, charSpacing:1, margin:0, isTextBox:true});
       s.addText(v, {x:x + .18, y:1.43, w:cw - .36, h:.45, fontFace:FONT, fontSize:26, bold:true, color:col, margin:0, isTextBox:true});
-      s.addText(h, {x:x + .18, y:1.86, w:cw - .36, h:.22, fontFace:FONT, fontSize:10, color:INK2, margin:0, isTextBox:true}); });
+      const two = h.includes('\n'); s.addText(h, {x:x + .18, y:two ? 1.8 : 1.86, w:cw - .36, h:two ? .3 : .22, fontFace:FONT, fontSize:two ? 9 : 10, color:INK2, margin:0, valign:'top', isTextBox:true}); });
     s.addShape(pptx.ShapeType.roundRect, {x:.5, y:2.3, w:12.33, h:5.0, fill:{color:'FFFFFF'}, line:{color:'D9E1EA', width:1}, rectRadius:.06});
     const ar = c.width / c.height, bw = 12.0, bh = 4.15; let iw = bw, ih = iw / ar; if (ih > bh) { ih = bh; iw = ih * ar; }
     s.addImage({data:c.toDataURL('image/png'), x:(13.333 - iw) / 2, y:2.4 + (bh - ih) / 2, w:iw, h:ih});
