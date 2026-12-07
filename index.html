@@ -248,6 +248,11 @@ body.rep[class*="only"] #foraSec{display:none!important}
 body.rep.cta .ctgrid > .section:nth-child(n+3){display:none!important}
 body.rep.wkd #board > :not(.rephead):not(.ctower):not(.waves), body.rep.wkd .ctgrid{display:none!important}
 body.rep.wkd .ctower{margin-bottom:12px}
+body.rep.ahd #board > :not(.rephead):not(.gridsec){display:none!important}
+body.rep.ahd .gridsec > h2, body.rep.ahd #grid, body.rep.ahd .gridsec .legend{display:none!important}
+body.rep.ahd .ahead{margin-top:0;border-top:0;padding-top:0}
+body.tv #ahead.ahead{flex:1;min-height:0;overflow:auto;margin-top:8px;padding-top:8px}
+body.tv .ahead .ag{grid-template-columns:repeat(auto-fill,minmax(165px,1fr))}
 body.rep.ctb .ctin > .kpis, body.rep.ctb .ctgrid > .section:nth-child(-n+2){display:none!important}
 .drop{position:fixed;inset:0;background:rgba(20,132,135,.12);border:3px dashed var(--teal);display:none;place-items:center;z-index:30;pointer-events:none}
 .drop.on{display:grid}
@@ -305,6 +310,12 @@ body.tv.satday .gridsec{display:none!important}
 body.tv.satday #foraSec:not(.tvoff){display:block!important;flex:1;overflow:auto;margin-bottom:0}
 body.tv.satday #foraSec .scroll{max-height:none!important}
 body.tv.satday #foraSec table{font-size:15px}
+/* TV no sábado/domingo com antecipações: mostra os blocos das lojas antecipadas no lugar da tabela */
+body.tv.satday.satahead .gridsec:not(.tvoff){display:flex!important}
+body.tv.satday.satahead #foraSec{display:none!important}
+body.tv.satahead .gridsec #grid, body.tv.satahead .gridsec .legend{display:none}
+body.tv.satahead .gridsec > h2{display:none}
+body.tv.satahead #ahead.ahead{margin-top:0;border-top:0;padding-top:0}
 body.tv .cell .st{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 body.tv .cell.ant .st{white-space:normal}
 @media (max-height:900px){
@@ -849,17 +860,20 @@ function antecView(d){
     return {...s, st:'exp', sit:undefined, ts:f.ts, t:f.t, fx:f.ts, lx:f.ts, bl:f.sdx || f.ts, rl, rlx:rl, pk:true, pkt:f.ts, pkp:100, cs:f.ts, ...(f.pc != null ? {pc:f.pc, sk:f.sk, pq:f.pq} : {})}; })};
 }
 // antecipação dos próximos dias: lojas do plano dos próximos dias já expedidas até o dia exibido
-function renderAhead(d){
-  const el = $('ahead'); if (!el) return;
+function aheadData(d){
   const i = DAYS.indexOf(d), F = [];
   for (let k = 1; k <= 7 && F.length < 3; k++) { const x = addDays(d.d, k); if (planDay(x).length) F.push(x); }
   const got = new Map(F.map(x => [x, new Map()]));
   for (let j = 0; j <= i; j++) { if (DAYS[j].d < addDays(d.d, -7)) continue;
     foraClass(j).forEach((v, c) => { if (v.k !== 'antec' || !got.has(v.n)) return; const f = DAYS[j].fora.find(x => x.c === c); if (f && !EXCL.has(c)) got.get(v.n).set(c, f); }); }
-  const blocks = F.map(x => { const M = got.get(x); if (!M.size) return '';
-    const P = planDay(x).filter(p => M.has(p.c)).sort((a, b) => a.o - b.o || a.l - b.l), tot = planDay(x).length, q = P.reduce((t, p) => t + (M.get(p.c).pq || M.get(p.c).pc || 0), 0);
-    return `<div class="ad"><div class="lb"><b>${WDN[wdOf(x)]} ${dm(x)}</b><span>${P.length} de ${tot} lojas${q ? ` · ${nf(Math.round(q))} peças` : ''}</span></div><div class="ag">${P.map(p => { const f = M.get(p.c);
-      return `<div class="cell exp ant" data-tip="${esc(`${p.n} (${p.c}) · onda ${p.o} · LN${String(p.l).padStart(2,'0')} · plano de ${WDN[wdOf(x)]} ${dm(x)} · expedida em ${dm(f.ts)} ${f.t}`)}"><div class="ln"><span>W${String(p.o).padStart(2,'0')} · LN${String(p.l).padStart(2,'0')}</span><span>${p.c}</span></div><div class="nm">${esc(p.n)}</div><div class="st">↑ exp. ${dm(f.ts)} ${f.t}</div></div>`; }).join('')}</div></div>`; }).join('');
+  return F.map(x => { const M = got.get(x), P = planDay(x).filter(p => M.has(p.c)).sort((a, b) => a.o - b.o || a.l - b.l).map(p => ({p, f:M.get(p.c)}));
+    return {x, P, tot:planDay(x).length, q:P.reduce((t, o) => t + (o.f.pq || o.f.pc || 0), 0)}; }).filter(o => o.P.length);
+}
+// antecipação dos próximos dias: lojas do plano dos próximos dias já expedidas até o dia exibido (sábado/domingo)
+function renderAhead(d){
+  const el = $('ahead'); if (!el) return;
+  const blocks = aheadData(d).map(({x, P, tot, q}) => `<div class="ad"><div class="lb"><b>${WDN[wdOf(x)]} ${dm(x)}</b><span>${P.length} de ${tot} lojas${q ? ` · ${nf(Math.round(q))} peças` : ''}</span></div><div class="ag">${P.map(({p, f}) =>
+      `<div class="cell exp ant" data-tip="${esc(`${p.n} (${p.c}) · onda ${p.o} · LN${String(p.l).padStart(2,'0')} · plano de ${WDN[wdOf(x)]} ${dm(x)} · expedida em ${dm(f.ts)} ${f.t}`)}"><div class="ln"><span>W${String(p.o).padStart(2,'0')} · LN${String(p.l).padStart(2,'0')}</span><span>${p.c}</span></div><div class="nm">${esc(p.n)}</div><div class="st">↑ exp. ${dm(f.ts)} ${f.t}</div></div>`).join('')}</div></div>`).join('');
   el.className = blocks ? 'ahead' : ''; el.innerHTML = blocks ? `<h3>Antecipação dos próximos dias <small>lojas do plano dos próximos dias que já foram expedidas</small></h3>${blocks}` : '';
 }
 const anTxt = s => dm(s.an) + ' ' + s.an.slice(11,16);
@@ -1056,6 +1070,7 @@ function render(){
   $('gridAside').textContent = sat ? '' : 'uma coluna por posição na onda · lane do cronograma';
   // sábado/domingo (sem cronograma): mostra os blocos das lojas dos próximos dias antecipadas até aqui
   if (sat) { $('grid').innerHTML = '<div class="empty-msg">Sem cronograma neste dia.</div>'; renderAhead(d); } else { $('ahead').innerHTML = ''; $('ahead').className = ''; }
+  document.body.classList.toggle('satahead', !!(sat && $('ahead').innerHTML));
   if (sat) {}
   else $('grid').innerHTML = WLIST().filter(w => !wave || w === wave).map(w => {
     const ws = d.stores.concat(d.excl || []).filter(s => s.o === w).sort((a,b) => a.l - b.l);
@@ -1658,7 +1673,8 @@ function repDayData(d){ // lê o que o painel mostrou para o dia (chamado logo d
   const exc = (REP.exc || []).map(x => [isoSerial(d.d), LV[x[0]], x[1], x[2]]);
   const cv = []; const C = REP.curve;
   if (C && (C.real.length || C.totP)) C.goal.forEach(([t, g], k) => { if (k % 2) return; const r = C.real.find(p => p[0] === t); cv.push([isoSerial(d.d), new Date(t).toISOString().slice(11,16), r ? Math.round(r[1]) : null, Math.round(g)]); });
-  return {res, ondas, lanes, wpt, dsp, wtl, rotas, exc, cv};
+  const ahead = aheadData(d).flatMap(({x, P}) => P.map(({p, f}) => [isoSerial(d.d), isoSerial(x), WDN[wdOf(x)], 'W' + String(p.o).padStart(2,'0'), 'LN' + String(p.l).padStart(2,'0'), p.c, p.n, dm(f.ts) + ' ' + f.t, f.pq || f.pc || null]));
+  return {res, ondas, lanes, wpt, dsp, wtl, rotas, exc, cv, ahead};
 }
 async function repRun(fmt){
   const sel = [...repSel].filter(i => i >= 0 && i < DAYS.length).sort((a, b) => a - b);
@@ -1679,7 +1695,8 @@ async function repRun(fmt){
       if (fmt === 'xlsx') D.push(repDayData(DAYS[i]));
       else if (fmt === 'pptx') { const scr = [];
         const fds = [0, 6].includes(wdOf(DAYS[i].d)); // sábado e domingo: um slide só, com os indicadores e os cartões das ondas
-        if (fds) { document.body.classList.add('wkd'); scr.push({nm:'Outbound Control Tower · visão geral do dia', c:await snapInner(h2c, '', 1.6, true)}); document.body.classList.remove('wkd'); }
+        if (fds) { document.body.classList.add('wkd'); scr.push({nm:'Outbound Control Tower · visão geral do dia', c:await snapInner(h2c, '', 1.6, true)}); document.body.classList.remove('wkd');
+          if ($('ahead').innerHTML) { document.body.classList.add('ahd'); scr.push({nm:'Antecipação dos próximos dias', c:await snapInner(h2c, '', 1.6, true)}); document.body.classList.remove('ahd'); } }
         else for (const [p, nm, x] of [[1,'Visão geral das ondas'],[2,'Outbound Control Tower · indicadores, processo e saída das rotas','cta'],[2,'Outbound Control Tower · curva de produção e exceções','ctb'],[3,'Wave Timeline Performance'],[4,'Route Performance & Risk Control']]) {
           document.body.classList.add('only' + p); if (x) document.body.classList.add(x);
           scr.push({nm, c:await snapInner(h2c, '', 1.6, true)}); document.body.classList.remove('only' + p); if (x) document.body.classList.remove(x); }
@@ -1697,6 +1714,7 @@ async function repRun(fmt){
         {name:'Resumo', cols:[T('Data',11,'date'),T('Dia',6),T('Situação',13),T('Schedule (lojas planejadas)',12,'int'),T('Expedidas do plano',11,'int'),T('Adherence',11,'pct'),T('On time',10,'pct'),T('Não expedidas',11,'int'),T('Em processo',10,'int'),T('Pull forward (antecipadas)',12,'int'),T('Pedidos extras',10,'int'),T('Atrasadas de outro dia',11,'int'),T('Total expedido',10,'int'),T('Peças planejadas',11,'int'),T('Peças separadas',11,'int'),T('Linhas planejadas',11,'int'),T('Linhas separadas',11,'int'),T('Rotas planejadas',10,'int'),T('Rotas expedidas',10,'int'),T('Rotas on time',10),T('Rotas em risco',10,'int'),T('Rotas atrasadas',10,'int')], rows:cat('res')},
         {name:'Ondas', cols:[T('Data',11,'date'),T('Onda',7),T('Janela',13),T('Lojas',7,'int'),T('Expedidas',9,'int'),T('Em processo',10,'int'),T('Peças',10,'int'),T('SKUs',9,'int'),T('Início (1ª liberação)',14),T('Fim (última expedição)',14)], rows:cat('ondas')},
         {name:'Ondas e lanes', cols:[T('Data',11,'date'),T('Onda',7),T('Lane',7),T('Loja',8,'int'),T('Nome',30),T('Situação',30),T('Na tela',22)], rows:cat('lanes')},
+        ...(cat('ahead').length ? [{name:'Antecipação próximos dias', cols:[T('Data do painel',11,'date'),T('Dia do plano',11,'date'),T('Dia',6),T('Onda',7),T('Lane',7),T('Loja',8,'int'),T('Nome',30),T('Expedida em',16),T('Peças',10,'int')], rows:cat('ahead')}] : []),
         {name:'Wave Process Tracking', cols:[T('Data',11,'date'),T('Onda',16),T('Lojas',7,'int'),T('Billing',9),T('Picking',9),T('Consolidação',12),T('Staging',9)], rows:cat('wpt')},
         {name:'Dispatch Control', cols:[T('Data',11,'date'),T('Rota',26),T('Ondas',12),T('Alvo',9),T('Real',12),T('Status',12)], rows:cat('dsp')},
         {name:'Production Curve', cols:[T('Data',11,'date'),T('Hora',8),T('Peças realizadas (acumulado)',16,'int'),T('Meta (acumulado)',14,'int')], rows:cat('cv')},
@@ -1759,7 +1777,7 @@ async function repRun(fmt){
   } catch(e) { console.error(e); say('Não foi possível gerar: ' + (e.message || e)); }
   finally {
     REP.evoSel = null;
-    document.body.classList.remove('wkd', 'rep', 'evo', 'only1', 'only2', 'only3', 'only4', 'cta', 'ctb');
+    document.body.classList.remove('wkd', 'ahd', 'rep', 'evo', 'only1', 'only2', 'only3', 'only4', 'cta', 'ctb');
     iDay = keep.iDay; wave = keep.wave;
     if (keep.theme !== 'light') { document.documentElement.dataset.theme = keep.theme; applyAppearance(); }
     render(); btns.forEach(b => b.disabled = false);
