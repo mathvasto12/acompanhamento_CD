@@ -772,9 +772,12 @@ function rebuildDays(){ // aplica lojas desconsideradas e pedidos extras descons
     const ts = d.stores.filter(s => s.st === 'exp').map(s => s.ts).concat(fora.map(s => s.ts)).sort();
     return {...d, fora, xoff:d.fora.length - fora.length, tot:d.stores.filter(s => s.st === 'exp').length + fora.length, last:ts.length ? ts[ts.length-1].slice(11,16) : null}; });
   // dias futuros só aparecem se já tiverem loja antecipada ou pedido em processo
-  const drop = new Set(); DAYS.forEach((d, i) => { if (d.future && !antecMap(i).size && !d.stores.some(s => s.st === 'proc')) drop.add(i); });
+  // ...e nunca um dia que já passou no relógio (base desatualizada)
+  const hoje = localIso().slice(0,10);
+  const drop = new Set(); DAYS.forEach((d, i) => { if (d.future && (d.d <= hoje || (!antecMap(i).size && !d.stores.some(s => s.st === 'proc')))) drop.add(i); });
   if (drop.size) DAYS = DAYS.filter((_, i) => !drop.has(i));
 }
+const localIso = () => { const n = new Date(); return new Date(n.getTime() - n.getTimezoneOffset() * 60000).toISOString().slice(0,19); };
 const lastReal = () => { for (let i = DAYS.length - 1; i >= 0; i--) if (!DAYS[i].future) return i; return DAYS.length - 1; };
 const extraOff = () => EXTRAS.filter(x => EXX.all || EXX.keys.has(x.key)).length;
 try { (JSON.parse(localStorage.getItem(EXCL_KEY) || '[]') || []).forEach(c => EXCL.add(+c)); } catch(e) {}
@@ -2241,6 +2244,8 @@ function renderSrc(){
   const parts = [`<span>Base: <b>${esc(s.name || 'Acompanhamento_Plano.xlsx')}</b></span>`, `<span class="pill">última expedição ${esc(DATA.lastShip)}</span>`];
   if (s.at) parts.push(`<span>importada em ${esc(s.at)}</span>`);
   if (s.opsMax) parts.push(`<span class="pill">Operação CD até ${esc(dmhm(s.opsMax))}</span>`);
+  { const ref = (DATA.refIso || '').slice(0,10), hoje = localIso().slice(0,10);
+    if (ref && ref < hoje && !TV_ONLY) parts.push(`<span class="pill warnp" title="O arquivo importado não tem dados de hoje: atualize as consultas no Excel, salve e importe de novo">base desatualizada: os dados vão até ${esc(dm(ref))}, hoje é ${esc(dm(hoje))}</span>`); }
   if (s.hasOps === false) parts.push(`<span class="pill warnp">sem aba Operação CD: % coletado indisponível</span>`);
   else if (s.openNoLines) parts.push(`<span class="pill warnp" title="Pedidos em processo sem nenhuma linha na aba Operação CD">${s.openNoLines} de ${s.openOrd} pedidos em processo sem linhas na Operação CD</span>`);
   if (extraOff()) parts.push(`<span class="pill xpill" id="xxPill" title="Ver na aba Pedidos extras">${extraOff()} pedido(s) extra(s) desconsiderado(s)</span>`);
