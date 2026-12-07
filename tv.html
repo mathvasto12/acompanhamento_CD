@@ -779,6 +779,7 @@ function rebuildDays(){ // aplica lojas desconsideradas e pedidos extras descons
   const B = DATA.days.map(filterDay); EXTRAS = [];
   B.forEach((d, i) => { const m = classifyFora(B, i); d.fora.forEach(f => { const v = m.get(f.c); if (v && v.k === 'extra') EXTRAS.push({key:d.d + '|' + f.c, d:d.d, i, c:f.c, n:f.n, t:f.t, p:v.p, sdx:f.sdx}); }); });
   const ex = new Set(EXTRAS.map(x => x.key)), off = k => ex.has(k) && (EXX.all || EXX.keys.has(k));
+  CLS_DAYS = B; // a classificação (antecipada/atrasada/extra) sempre olha todas as expedições, mesmo as desconsideradas
   DAYS = B.map(d => { const fora = d.fora.filter(f => !off(d.d + '|' + f.c)); if (fora.length === d.fora.length) return d;
     const ts = d.stores.filter(s => s.st === 'exp').map(s => s.ts).concat(fora.map(s => s.ts)).sort();
     return {...d, fora, xoff:d.fora.length - fora.length, tot:d.stores.filter(s => s.st === 'exp').length + fora.length, last:ts.length ? ts[ts.length-1].slice(11,16) : null}; });
@@ -786,7 +787,7 @@ function rebuildDays(){ // aplica lojas desconsideradas e pedidos extras descons
   // ...e nunca um dia que já passou no relógio (base desatualizada)
   const hoje = localIso().slice(0,10);
   const drop = new Set(); DAYS.forEach((d, i) => { if (d.future && (d.d <= hoje || (!antecMap(i).size && !d.stores.some(s => s.st === 'proc')))) drop.add(i); });
-  if (drop.size) DAYS = DAYS.filter((_, i) => !drop.has(i));
+  if (drop.size) { DAYS = DAYS.filter((_, i) => !drop.has(i)); CLS_DAYS = CLS_DAYS.filter((_, i) => !drop.has(i)); }
 }
 const localIso = () => { const n = new Date(); return new Date(n.getTime() - n.getTimezoneOffset() * 60000).toISOString().slice(0,19); };
 const lastReal = () => { for (let i = DAYS.length - 1; i >= 0; i--) if (!DAYS[i].future) return i; return DAYS.length - 1; };
@@ -928,7 +929,12 @@ function cellText(s, D){
 
 /* Lojas fora do plano do dia: atrasada (o último dia planejado, até 6 dias antes, passou sem expedição),
    antecipada (já atendida no último dia planejado ou sem plano nos 6 dias anteriores), fora do cronograma, ou sem dados (dias anteriores fora da base) */
-function foraClass(i){ return classifyFora(DAYS, i); }
+let CLS_DAYS = null;
+function foraClass(i){
+  if (!CLS_DAYS || CLS_DAYS.length !== DAYS.length) return classifyFora(DAYS, i);
+  const m = classifyFora(CLS_DAYS, i), keep = new Set(DAYS[i].fora.map(f => f.c));
+  return new Map([...m].filter(([c]) => keep.has(c)));
+}
 const opBack = (iso, n) => { let x = iso; while (n > 0) { x = addDays(x, -1); if (wdOf(x) !== 0) n--; } return x; };
 function classifyFora(days, i){
   const D = days[i], byD = new Map(days.map(x => [x.d, new Set(x.stores.filter(s => s.st === 'exp').map(s => s.c).concat(x.fora.map(s => s.c)))]));
