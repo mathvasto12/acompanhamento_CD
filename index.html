@@ -1395,11 +1395,17 @@ function kpiWeeks(){
   DAYS.forEach((d, i) => { if (d.future) return; const f = fiscalOf(d.d), k = f.fy + '-' + f.wk; if (!m.has(k)) m.set(k, {...f, key:k, idx:[]}); m.get(k).idx.push(i); });
   return [...m.values()].sort((a, b) => a.ws.localeCompare(b.ws));
 }
+// regras únicas para todos os relatórios:
+// aderência = (lojas do plano expedidas no dia + lojas do plano que saíram antes, antecipadas) ÷ lojas planejadas
+// antecipadas (fechamento do período) = lojas de um dia do plano DEPOIS do período que já foram faturadas dentro dele
+const antPlanOf = i => { const d = DAYS[i], M = antecMap(i); return d.stores.filter(x => x.st !== 'exp' && M.has(x.c)).length; };
+const antAfter = (i, lastD) => { let n = 0; foraClass(i).forEach(v => { if (v.k === 'antec' && v.n && v.n > lastD) n++; }); return n; };
 function kpiDay(i){
   const d = DAYS[i], P = d.stores, exp = P.filter(s => s.st === 'exp'), FC = foraCount(i);
   const onT = exp.filter(s => { const e = planDT(d.d, schedFor(d.d, s.o).ent); return !e || s.ts <= e; }).length;
   const src = P.length ? P : d.fora; // dia sem plano (sábado, domingo, feriado): lojas expedidas no dia
-  return {plan:P.length || null, ok:P.length ? exp.length : null, tot:d.tot, atras:FC.unk ? null : FC.atras, antec:FC.unk ? null : FC.antec, extra:FC.unk ? null : FC.extra, onT:exp.length ? onT : null,
+  const antP = P.length ? antPlanOf(i) : null, wkEnd = addDays(fiscalOf(d.d).ws, 6);
+  return {plan:P.length || null, ok:P.length ? exp.length : null, antP, okA:P.length ? exp.length + antP : null, antNx:FC.unk ? null : antAfter(i, wkEnd), tot:d.tot, atras:FC.unk ? null : FC.atras, antec:FC.unk ? null : FC.antec, extra:FC.unk ? null : FC.extra, onT:exp.length ? onT : null,
     pc:src.reduce((a, s) => a + (s.pq || 0), 0) || null, sk:src.reduce((a, s) => a + (s.sk || 0), 0) || null, ln:src.reduce((a, s) => a + (s.ld || 0), 0) || null, parcial:d.today, unk:FC.unk};
 }
 let kpiSel = new Set();
@@ -1420,8 +1426,8 @@ $('kpiGo').onclick = async () => {
   const colL = i => { let s = ''; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; };
   const WDN2 = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'], MES = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
   // linhas de KPI: [rótulo, campo ou fórmula]
-  const K = [['Lojas planejadas (plano do dia)','plan'],['Lojas Expedidas no dia correto vs Plano','ok'],['Aderência (dia correto ÷ planejadas)','=ok/plan'],['Total de lojas expedidas no dia','tot'],
-    ['Lojas Atrasadas','atras'],['Lojas Antecipadas','antec'],['Pedidos extras (lojas já atendidas)','extra'],['Expedidas no horário (até a entrada na expedição)','onT'],['On time (no horário ÷ dia correto)','=onT/ok'],['Peças separadas','pc'],['SKUs','sk'],['Linhas separadas','ln']];
+  const K = [['Lojas planejadas (plano do dia)','plan'],['Lojas Expedidas no dia correto vs Plano','ok'],['Lojas do plano antecipadas (saíram antes do dia)','antP'],['Lojas do plano atendidas (dia correto + antecipadas)','okA'],['Aderência (atendidas ÷ planejadas)','=okA/plan'],['Total de lojas expedidas no dia','tot'],
+    ['Lojas Atrasadas','atras'],['Antecipadas da semana seguinte (já faturadas)','antNx'],['Pedidos extras (lojas já atendidas)','extra'],['Expedidas no horário (até a entrada na expedição)','onT'],['On time (no horário ÷ dia correto)','=onT/ok'],['Peças separadas','pc'],['SKUs','sk'],['Linhas separadas','ln']];
   const rowOf = {}; K.forEach(([l, k], j) => { if (!k.startsWith('=')) rowOf[k] = 7 + j; });
   const cols = [{w:44}, {w:11}], head = [[], [], [], [], [], []], body = K.map(([l]) => [{v:l, s:'lbl'}, null]);
   head[0][0] = {v:'KPIs semanais · Outbound', s:'title'};
@@ -1433,7 +1439,7 @@ $('kpiGo').onclick = async () => {
   W.forEach(w => {
     const first = c;
     for (let k = 0; k < 7; k++) { const iso = addDays(w.ws, k);
-      const i = DAYS.findIndex(d => d.d === iso), v = i >= 0 ? kpiDay(i) : null;
+      const i = DAYS.findIndex(d => d.d === iso && !d.future), v = i >= 0 ? kpiDay(i) : null;
       if (k === 0 && !v) continue; // domingo só aparece quando tem registro na base
       cols[c] = {w:9}; head[2][c] = {v:MES[+iso.slice(5,7) - 1], s:'wh'}; head[3][c] = {v:'WK' + w.wk, s:'horange'}; head[4][c] = {v:WDN2[k] + (v && v.parcial ? '*' : ''), s:'hc'}; head[5][c] = {v:dm(iso), s:'hc'};
       K.forEach(([l, key], j) => { const r = 7 + j;
@@ -1455,10 +1461,10 @@ $('kpiGo').onclick = async () => {
   const notes = [[], [{v:'* dia em andamento na base (parcial). Domingo só aparece quando há registro na base. Peças, SKUs e linhas: lojas do plano do dia; em dias sem plano (sábado, domingo, feriado), lojas expedidas no dia. Dias sem registro ficam em branco.', s:'note'}],
     [{v:'Dia correto = lojas do cronograma do dia expedidas no próprio dia. Atrasadas = o último dia planejado (até 6 dias antes) passou sem expedição. Antecipadas = pedido do próximo dia do plano expedido antes. Pedido extra = loja já atendida no último dia do plano que recebeu pedido criado depois (complemento). On time = expedidas até o horário de entrada na expedição da onda.', s:'note'}]];
   const resumo = W.map(w => { const g = k => w.idx.reduce((a, i) => { const v = kpiDay(i)[k]; return a + (typeof v === 'number' ? v : 0); }, 0);
-    return [`WK${w.wk}`, `P${String(w.p).padStart(2,'0')}`, isoSerial(w.ws), isoSerial(addDays(w.ws, 6)), g('plan'), g('ok'), g('plan') ? g('ok') / g('plan') : null, g('tot'), g('atras'), g('antec'), g('extra'), g('ok') ? g('onT') / g('ok') : null, g('pc') || null, g('sk') || null, g('ln') || null, w.idx.some(i => DAYS[i].today) ? 'parcial' : '']; });
+    return [`WK${w.wk}`, `P${String(w.p).padStart(2,'0')}`, isoSerial(w.ws), isoSerial(addDays(w.ws, 6)), g('plan'), g('okA'), g('plan') ? g('okA') / g('plan') : null, g('tot'), g('atras'), g('antNx'), g('extra'), g('ok') ? g('onT') / g('ok') : null, g('pc') || null, g('sk') || null, g('ln') || null, w.idx.some(i => DAYS[i].today) ? 'parcial' : '']; });
   const blob = xlsxBlob([
     {name:'KPIs semanais', noHead:true, grid:false, freeze:{c:2, r:6}, cols, heights:[26, 14, 18, 18, 18, 18, ...K.map(() => 20)], rows:[...head, ...body, ...notes]},
-    {name:'Resumo por semana', cols:[{h:'Semana',w:9},{h:'Período',w:8},{h:'Início',w:11,f:'date'},{h:'Fim',w:11,f:'date'},{h:'Lojas planejadas',w:11,f:'int'},{h:'Dia correto vs Plano',w:12,f:'int'},{h:'Aderência',w:10,f:'pct'},{h:'Total expedido',w:10,f:'int'},{h:'Atrasadas',w:10,f:'int'},{h:'Antecipadas',w:11,f:'int'},{h:'Pedidos extras',w:11,f:'int'},{h:'On time',w:9,f:'pct'},{h:'Peças separadas',w:12,f:'int'},{h:'SKUs',w:10,f:'int'},{h:'Linhas separadas',w:12,f:'int'},{h:'Obs.',w:9}],
+    {name:'Resumo por semana', cols:[{h:'Semana',w:9},{h:'Período',w:8},{h:'Início',w:11,f:'date'},{h:'Fim',w:11,f:'date'},{h:'Lojas planejadas',w:11,f:'int'},{h:'Atendidas do plano (dia correto + antecipadas)',w:14,f:'int'},{h:'Aderência',w:10,f:'pct'},{h:'Total expedido',w:10,f:'int'},{h:'Atrasadas',w:10,f:'int'},{h:'Antecipadas da semana seguinte',w:12,f:'int'},{h:'Pedidos extras',w:11,f:'int'},{h:'On time',w:9,f:'pct'},{h:'Peças separadas',w:12,f:'int'},{h:'SKUs',w:10,f:'int'},{h:'Linhas separadas',w:12,f:'int'},{h:'Obs.',w:9}],
       rows:resumo.map((r, k) => { const n = k + 2; r[6] = {f:`IFERROR(F${n}/E${n},"")`, v:r[6] ?? '', s:'pct'}; return r; })}
   ]);
   const a = W[0], b = W[W.length - 1];
@@ -1582,7 +1588,8 @@ $('wrGo').onclick = async () => {
       const shipDaysTxt = prod.filter(x => x.ship).map(x => `${x.d.wd} ${dm(x.d.d)}`);
       const sum = k => rows.reduce((a, r) => a + (r[k] || 0), 0), plan = sum('plan'), ok = sum('ok'), tot = sum('tot');
       const opDays = prod.length, avgQ = opDays ? Math.round(prod.reduce((a, x) => a + x.q, 0) / opDays) : 0;
-      const shipDays = rows.filter(r => r.tot).length, avgT = shipDays ? Math.round(tot / shipDays) : 0, pct = plan ? 100 * ok / plan : null;
+      const antP = rows.reduce((a, r) => a + (DAYS[r.i].stores.length ? antPlanOf(r.i) : 0), 0), okA = ok + antP, wkEnd = addDays(w.ws, 6), antNx = rows.reduce((a, r) => a + antAfter(r.i, wkEnd), 0);
+      const shipDays = rows.filter(r => r.tot).length, avgT = shipDays ? Math.round(tot / shipDays) : 0, pct = plan ? 100 * okA / plan : null;
       const a = DAYS[idx[0]].d, b = DAYS[idx[idx.length - 1]].d, pdays = rows.filter(r => r.plan).map(r => DAYS[r.i].wd);
       const per = 'P' + String(w.p).padStart(2,'0') + ' · WK' + w.wk;
       const s = pptx.addSlide(); s.background = {color:'FFFFFF'};
@@ -1590,7 +1597,7 @@ $('wrGo').onclick = async () => {
       const fd = prod.length ? prod[0].d.d : a, ld = prod.length ? prod[prod.length - 1].d.d : b, totQ = prod.reduce((t, x) => t + x.q, 0);
       const peak = prod.reduce((m, x) => !m || x.q > m.q ? x : m, null);
       const kt = `${nf(avgQ)} peças separadas por dia de operação (${dm(fd)} a ${dm(ld)}, ${opDays} dia${opDays > 1 ? 's' : ''}). Lojas atendidas: ${avgT}/dia` +
-        (pct == null ? '.' : `; ${pc1(pct)}% do plano cumprido no dia correto (${ok} de ${plan} lojas planejadas de ${pdays[0] || ''} a ${pdays[pdays.length - 1] || ''}), ${sum('antec')} antecipada(s) e ${sum('atras')} atrasada(s).`);
+        (pct == null ? '.' : `; ${pc1(pct)}% de aderência ao plano (${okA} de ${plan} lojas planejadas de ${pdays[0] || ''} a ${pdays[pdays.length - 1] || ''} atendidas, ${antP} delas antecipadas), ${sum('atras')} atrasada(s) e ${antNx} loja(s) da semana seguinte já faturada(s).`);
       // cabeçalho
       s.addShape(pptx.ShapeType.rect, {x:0, y:0, w:13.333, h:1.02, fill:{color:'000000'}, line:{color:'000000'}});
       s.addShape(pptx.ShapeType.rect, {x:0, y:1.02, w:13.333, h:.07, fill:{color:ORANGE}, line:{color:ORANGE}});
@@ -1616,10 +1623,10 @@ $('wrGo').onclick = async () => {
       // direita: atendimento
       s.addText(`Atendimento das lojas – ${per}`, {x:RX, y:TY, w:RW, h:.28, fontFace:FONT, fontSize:13, bold:true, color:INK, margin:0, isTextBox:true});
       const rc = (RW - .45) / 4;
-      [['Aderência ao plano', pct == null ? '—' : pc1(pct) + '%', plan ? `${ok} de ${plan} no dia correto` : 'sem plano', pct == null ? INK : pct >= 95 ? '1F8A4C' : RED],
+      [['Aderência ao plano', pct == null ? '—' : pc1(pct) + '%', plan ? `${okA} de ${plan} atendidas · ${antP} antecipadas` : 'sem plano', pct == null ? INK : pct >= 95 ? '1F8A4C' : RED],
        ['Lojas atendidas', String(tot), `${avgT}/dia · ${shipDays} dia(s)`, INK],
        ['Atrasadas', String(sum('atras')), 'saíram depois do dia', sum('atras') ? RED : INK],
-       ['Antecipadas', String(sum('antec')), `${sum('extra')} pedido(s) extra(s)`, INK]].forEach(([k, v, sb, col], n) => card(RX + n * (rc + .15), CY, rc, CH, k, v, sb, col));
+       ['Antecipadas', String(antNx), antNx ? 'da semana seguinte, já faturadas' : 'nenhuma da semana seguinte', INK]].forEach(([k, v, sb, col], n) => card(RX + n * (rc + .15), CY, rc, CH, k, v, sb, col));
       if (rows.length) {
         const shot = async o => { holder.innerHTML = '<div class="chart"></div>'; stackChart(holder.firstChild, o.legendOnly ? [] : rows, {big:true, static:true, legendRows:rows, ...o}); await new Promise(r => setTimeout(r, 30)); return h2c(holder, {scale:2, backgroundColor:'#ffffff', windowWidth:1000}); };
         holder.style.width = '1000px'; const lg = await shot({legendOnly:true, W:900});
@@ -1667,7 +1674,8 @@ function repDayData(d){ // lê o que o painel mostrou para o dia (chamado logo d
   const FC = foraCount(iDay);
   const pcP = P.reduce((a, s) => a + (s.pc || 0), 0), pcD = P.reduce((a, s) => a + (s.pq || 0), 0), lnP = P.reduce((a, s) => a + (s.ln || 0), 0), lnD = P.reduce((a, s) => a + (s.ld || 0), 0);
   const rk = [...document.querySelectorAll('#rkpis .kpi')].map(k => k.querySelector('.v').textContent.trim());
-  const res = [[isoSerial(d.d), d.wd, live ? 'em andamento' : 'encerrado', P.length || null, exp.length, P.length ? exp.length / P.length : null, exp.length ? onT / exp.length : null,
+  const anN = P.filter(s => s.st !== 'exp' && s.an).length;
+  const res = [[isoSerial(d.d), d.wd, live ? 'em andamento' : 'encerrado', P.length || null, exp.length + anN, P.length ? (exp.length + anN) / P.length : null, exp.length ? onT / exp.length : null,
     nao.length, nao.filter(s => s.st === 'proc').length, FC.antec, FC.extra, FC.atras, d.tot, pcP || null, pcD || null, lnP || null, lnD || null, ...rk.map(repNum)]];
   const ondas = [];
   WLIST().forEach(w => { const ws = d.stores.filter(s => s.o === w); if (!ws.length) return; const A = waveAgg(ws), S = schedFor(d.d, w);
