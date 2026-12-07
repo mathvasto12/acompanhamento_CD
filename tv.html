@@ -940,7 +940,7 @@ function classifyFora(days, i){
     // ...e se a loja receber depois outro pedido do mesmo ciclo (criado depois deste, até o dia do plano), este foi um pedido pontual
     if (r.k === 'antec' && s.sdx && r.n) {
       const lim = addDays(r.n, 2), fim = r.n + 'T23:59:59';
-      const later = days.some(x => x.d > D.d && x.d <= lim && x.stores.concat(x.fora).some(o => o.c === s.c && (o.st === undefined || o.st === 'exp') && o.sdx && o.sdx > s.sdx && o.sdx <= fim));
+      const later = days.some(x => x.d > D.d && x.d <= lim && (x.d === r.n ? x.stores : []).concat(x.fora.filter(o => !o.pd || o.pd === r.n)).some(o => o.c === s.c && (o.st === undefined || o.st === 'exp') && o.sdx && o.sdx > s.sdx && o.sdx <= fim));
       if (later) r.k = 'extra';
     }
     out.set(s.c, r);
