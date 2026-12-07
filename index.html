@@ -746,7 +746,7 @@ const BASE = JSON.parse(document.getElementById('data').textContent);
 const PILOT = /*__V2__*/false; // cópia piloto (v2.html): selo, base salva e data_v2.json separados
 const V2 = true; // janelas das ondas W01 06–14 · W02 09–18 · W03 14–22 · W04 16–08:30 D+1 (vale para o painel principal e o piloto)
 const STORE_KEY = PILOT ? 'acp-pedido-base-p2' : 'acp-pedido-base';
-const SCHEMA = 14; // sobe quando o cálculo muda: bases importadas em versões antigas são descartadas
+const SCHEMA = 15; // sobe quando o cálculo muda: bases importadas em versões antigas são descartadas
 let STALE_IMPORT = false;
 const CRONO_KEY = 'acp-cronograma';
 let CRONO_SRC = null;
@@ -779,7 +779,9 @@ const lastReal = () => { for (let i = DAYS.length - 1; i >= 0; i--) if (!DAYS[i]
 const extraOff = () => EXTRAS.filter(x => EXX.all || EXX.keys.has(x.key)).length;
 try { (JSON.parse(localStorage.getItem(EXCL_KEY) || '[]') || []).forEach(c => EXCL.add(+c)); } catch(e) {}
 function filterDay(d){
-  const stores = d.stores.filter(s => !EXCL.has(s.c)), excl = d.stores.filter(s => EXCL.has(s.c)), fora = d.fora.filter(s => !EXCL.has(s.c));
+  // pedido cancelado (e nenhum outro pedido da loja para o dia): sai do resultado do dia, como loja desconsiderada
+  const cxOut = s => s.sit === 'canc' && s.st !== 'exp';
+  const stores = d.stores.filter(s => !EXCL.has(s.c) && !cxOut(s)), excl = d.stores.filter(s => EXCL.has(s.c) || cxOut(s)), fora = d.fora.filter(s => !EXCL.has(s.c));
   const ts = stores.filter(s => s.st === 'exp').map(s => s.ts).concat(fora.map(s => s.ts)).sort();
   return {...d, stores, excl, fora, tot: stores.filter(s => s.st === 'exp').length + fora.length, last: ts.length ? ts[ts.length-1].slice(11,16) : null};
 }
@@ -864,6 +866,7 @@ function sitText(s, live){
   if (s.sit === 'depois') return 'Expedida depois · ' + s.det;
   if (s.sit === 'proc') return 'Em processo · ' + (s.pct == null ? 'sem linhas de separação' : s.pct + '% coletado');
   if (s.sit === 'pend') return 'Pendente (não liberado)';
+  if (s.sit === 'canc') return 'Pedido cancelado · ' + s.det;
   return 'Sem pedido liberado';
 }
 const IC_START = '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M6.5 5.3v5.4L11 8z" fill="currentColor"/></svg>';
@@ -901,6 +904,7 @@ function cellText(s, D){
   if (s.sit === 'depois') return (lateOtherOk(s.o) ? '◷ exp. ' : '✕ exp. ') + s.det;
   if (s.sit === 'proc') return '● ' + (s.pct == null ? 'em processo' : s.pct + '% coletado');
   const fut = DAYS[iDay] && DAYS[iDay].future;
+  if (s.sit === 'canc') return '✕ pedido cancelado';
   if (s.sit === 'pend') return fut ? '○ pendente' : '✕ pendente';
   return fut ? '○ aguardando pedido' : '✕ sem pedido';
 }
@@ -1057,11 +1061,11 @@ function render(){
     for (let k = 0; k < 9; k++) {
       const s = ws[k];
       if (!s) { cells.push('<div class="cell empty"></div>'); continue; }
-      const off = EXCL.has(s.c), lx = lastTxt(s);
+      const off = EXCL.has(s.c) || s.sit === 'canc', lx = lastTxt(s);
       const lxLine = '';
-      cells.push(`<div class="cell ${off ? 'off' : s.an ? 'exp ant' : d.future && s.st === 'nao' ? 'fut' : shipCls(s, d.d)}" data-tip="${esc(s.c + ' – ' + s.n + ' · LN' + String(s.l).padStart(2,'0') + ' · ' + (off ? 'desconsiderada no painel' : sitText(s)))}">
+      cells.push(`<div class="cell ${off ? 'off' : s.an ? 'exp ant' : d.future && s.st === 'nao' ? 'fut' : shipCls(s, d.d)}" data-tip="${esc(s.c + ' – ' + s.n + ' · LN' + String(s.l).padStart(2,'0') + ' · ' + (off ? (s.sit === 'canc' && !EXCL.has(s.c) ? 'pedido cancelado · ' + s.det + ' · fora do resultado do dia' : 'desconsiderada no painel') : sitText(s)))}">
         <div class="ln"><span>LN${String(s.l).padStart(2,'0')}</span><span>${s.c}</span></div>
-        <div class="nm">${esc(s.n)}</div><div class="st">${off ? '⊘ desconsiderada' : esc(cellText(s, d.d))}</div>${off ? '' : lxLine}</div>`);
+        <div class="nm">${esc(s.n)}</div><div class="st">${off ? (s.sit === 'canc' && !EXCL.has(s.c) ? '⊘ pedido cancelado' : '⊘ desconsiderada') : esc(cellText(s, d.d))}</div>${off ? '' : lxLine}</div>`);
     }
     return `<div class="grid-row"><div class="wl"><b>Onda ${w}</b>${WAVES[w]}</div>${cells.join('')}</div>`;
   }).join('');
@@ -1637,7 +1641,7 @@ function repDayData(d){ // lê o que o painel mostrou para o dia (chamado logo d
   WLIST().forEach(w => { const ws = d.stores.filter(s => s.o === w); if (!ws.length) return; const A = waveAgg(ws), S = schedFor(d.d, w);
     ondas.push([isoSerial(d.d), 'W' + String(w).padStart(2,'0'), S.rel ? `${S.rel}–${S.fim || '—'}` : '', ws.length, ws.filter(s => s.st === 'exp').length, ws.filter(s => s.st === 'proc').length, A.pc, A.sk, A.ini ? tShort(A.ini, d.d) : '', A.fim ? tShort(A.fim, d.d) : 'em aberto']); });
   if (d.stores.length) { const A = waveAgg(d.stores); ondas.push([isoSerial(d.d), 'Total', '', d.stores.length, exp.length, d.stores.filter(s => s.st === 'proc').length, A.pc, A.sk, A.ini ? tShort(A.ini, d.d) : '', A.fim ? tShort(A.fim, d.d) : 'em aberto']); }
-  const lanes = d.stores.concat(d.excl || []).slice().sort((a, b) => a.o - b.o || a.l - b.l).map(s => [isoSerial(d.d), 'W' + String(s.o).padStart(2,'0'), 'LN' + String(s.l).padStart(2,'0'), s.c, s.n, EXCL.has(s.c) ? 'desconsiderada' : sitText(s), EXCL.has(s.c) ? '' : cellText(s)]);
+  const lanes = d.stores.concat(d.excl || []).slice().sort((a, b) => a.o - b.o || a.l - b.l).map(s => [isoSerial(d.d), 'W' + String(s.o).padStart(2,'0'), 'LN' + String(s.l).padStart(2,'0'), s.c, s.n, EXCL.has(s.c) ? 'desconsiderada' : s.sit === 'canc' && s.st !== 'exp' ? 'pedido cancelado (fora do resultado)' : sitText(s), EXCL.has(s.c) ? '' : cellText(s)]);
   const tbl = sel => { const t = document.querySelector(sel + ' table'); return t ? [...t.querySelectorAll('tbody tr')].map(cellsOf) : []; };
   const wpt = tbl('#wpt').map(r => [isoSerial(d.d), ...r.map(repNum)]);
   const dsp = tbl('#dispatch').map(r => [isoSerial(d.d), ...r]);
@@ -1958,7 +1962,7 @@ const dmhm = iso => `${iso.slice(8,10)}/${iso.slice(5,7)} ${iso.slice(11,16)}`;
 
 /* Mesmas regras do painel: expedida no dia, situação das não expedidas, fora do plano */
 let CONS = {}; // pedido -> término da consolidação (serial do Excel), vindo da aba "Consolidação"
-function computeDays(oh, agg, PLAN, refDay){
+function computeDays(oh, agg, PLAN, refDay, CX){
   const ships = oh.filter(r => r.st === 'S' && r.ship);
   if (!ships.length) throw new Error('Nenhum pedido expedido (status S) na aba Ciclo do Pedido.');
   const last = ships.reduce((m, r) => r.ship > m ? r.ship : m, '');
@@ -2026,11 +2030,14 @@ function computeDays(oh, agg, PLAN, refDay){
       const nx = multi(p.c) ? addDays(D, 7) : nextPlanned(p.c, D);
       const laterR = ships.filter(r => r.c === p.c && opDay(r) > D && r.ship.slice(0,10) < nx && (!multi(p.c) || ownW(r) === wdD)).sort((a, b) => a.ship.localeCompare(b.ship));
       const later = laterR.map(r => r.ship);
-      const proc = oh.filter(r => r.c === p.c && r.st === 'I' && r.rel && r.rel > startW && r.rel <= endD);
-      const pend = oh.filter(r => r.c === p.c && r.st === 'R' && r.sd && r.sd > startW && r.sd <= endD);
+      const ofDay = r => !multi(p.c) || ownW(r) == null || ownW(r) === wdD; // loja com plano em 2 dias: só pedidos da lane deste dia
+      const proc = oh.filter(r => r.c === p.c && r.st === 'I' && r.rel && r.rel > startW && r.rel <= endD && ofDay(r));
+      const pend = oh.filter(r => r.c === p.c && r.st === 'R' && r.sd && r.sd > startW && r.sd <= endD && ofDay(r));
+      const canc = (CX || []).filter(r => r.c === p.c && r.sd && r.sd > startW && r.sd <= endD && ofDay(r));
       if (later.length) { Object.assign(e, {st:'nao', sit:'depois', det:dmhm(later[0])}); return fill(laterR); }
       if (proc.length) { Object.assign(e, {st:'proc', sit:'proc', pct:pctOf(proc), det:'liberado ' + dmhm(proc.map(r => r.rel).sort()[0])}); return fill(proc); }
       if (pend.length) { Object.assign(e, {st:'nao', sit:'pend', det:'criado ' + dmhm(pend.map(r => r.sd).sort()[0])}); return fill(pend); }
+      if (canc.length) { const r = canc.sort((a, b) => b.sd.localeCompare(a.sd))[0]; Object.assign(e, {st:'nao', sit:'canc', det:'criado ' + dmhm(r.sd) + ((r.ship || r.rel) ? ' · cancelado ' + dmhm(r.ship || r.rel) : '')}); return e; }
       Object.assign(e, {st:'nao', sit:'sem', det:''});
       return e;
     });
@@ -2183,7 +2190,7 @@ async function importWorkbook(file, progress){
       cx:String(g('oh_cancelled') ?? '').trim().toUpperCase() === 'Y'});
   });
   if (!oh.length) throw new Error('A aba "Ciclo do Pedido" não tem pedidos.');
-  const cancelled = oh.filter(r => r.cx).length;
+  const cancelled = oh.filter(r => r.cx).length, CXL = oh.filter(r => r.cx);
   for (let i = oh.length - 1; i >= 0; i--) if (oh[i].cx) oh.splice(i, 1); // pedidos cancelados (oh_cancelled = Y) não contam
   const agg = {}; let opsMax = null, lines = 0;
   if (shOT) {
@@ -2218,7 +2225,7 @@ async function importWorkbook(file, progress){
   }
   progress('Calculando o painel…', 99);
   await new Promise(r => setTimeout(r, 0));
-  const res = computeDays(oh, agg, newPlan || DATA.plan, opsMax ? toIso(opsMax).slice(0,10) : null);
+  const res = computeDays(oh, agg, newPlan || DATA.plan, opsMax ? toIso(opsMax).slice(0,10) : null, CXL);
   const refIso = [res.lastShip, opsMax ? toIso(opsMax) : ''].sort().pop();
   const openOrd = oh.filter(r => r.st === 'I').length, openNoLines = oh.filter(r => r.st === 'I' && !agg[r.ord]).length;
   const hasQty = Object.values(agg).some(a => a[2] > 0);
@@ -2402,7 +2409,7 @@ function waveRoutes(d){
     else if (alvo && minDiff(alvo, ref) <= 60) { st = 'Em risco'; cls = 'warn'; }
     else { st = 'No plano'; cls = 'pend'; }
     return {r, tr:ws[0].tr || '—', ws, waves:[...new Set(ws.map(s => s.o))].sort(), alvo, alvoT, prov, real, st, cls,
-      bill:ws.filter(s => s.sit !== 'sem').length, pick:ws.filter(s => s.pk).length, ship:shipped.length};
+      bill:ws.filter(s => s.sit !== 'sem' && s.sit !== 'canc').length, pick:ws.filter(s => s.pk).length, ship:shipped.length};
   }).sort((a, b) => (a.alvo || 'Z').localeCompare(b.alvo || 'Z') || a.r.localeCompare(b.r));
 }
 const REP = {};
@@ -2416,7 +2423,7 @@ function renderOps(d0){
   WL.filter(fw).forEach(w => {
     const ws = d.stores.filter(s => s.o === w), n = ws.length, S = schedFor(D, w);
     h += `<tr class="${n ? '' : 'w0'}"><td><span class="wcode">W${String(w).padStart(2,'0')}</span>${S.rel ? ` <span class="pl">${S.rel}–${S.fim || '—'}</span>` : ''}</td><td><b>${n}</b></td>
-      <td>${stageCell(ws.filter(s => s.sit !== 'sem').length, n, planDT(D, S.bl), ref)}</td>
+      <td>${stageCell(ws.filter(s => s.sit !== 'sem' && s.sit !== 'canc').length, n, planDT(D, S.bl), ref)}</td>
       <td>${stageCell(ws.filter(s => s.pk).length, n, planDT(D, S.fim), ref)}</td>
       <td>${n && hasCons() ? stageCell(ws.filter(consDone).length, n, planDT(D, S.fim), ref) : n ? stageCell(0, 0, null, ref, true) : '<span class="pc">0/0</span>'}</td>
       <td>${stageCell(ws.filter(isShip).length, n, planDT(D, S.ent), ref, false, {n:ws.filter(s => shipLate(s, D)).length, after:ws.filter(s => !isShip(s) && s.sit === 'depois').length, red:ws.some(s => !isShip(s) && s.sit === 'depois') && !lateOtherOk(w)})}</td></tr>`;
@@ -2469,6 +2476,7 @@ function renderOps(d0){
     else if (pk < n && fim && minDiff(fim, ref) <= 60 && ref >= planDT(D, S.rel || '00:00')) ex.push(['warn', tag, `Separação abaixo do planejado: ${pk} de ${n} lojas concluídas (término ${S.fim})`]);
     if (hasCons()) { const cd = ws.filter(consDone).length; if (cd < n && fim && ref > fim) ex.push(['bad', tag, `Consolidação atrasada: ${cd} de ${n} lojas consolidadas (término da onda ${S.fim})`]); }
     ws.filter(s => s.sit === 'sem').forEach(s => ex.push(['warn', tag, `Loja ${s.c} – ${s.n} sem pedido liberado`]));
+    (d.excl || []).filter(s => s.o === w && s.sit === 'canc' && !EXCL.has(s.c)).forEach(s => ex.push(['info', 'Cancelado', `${tag} · Loja ${s.c} – ${s.n}: pedido cancelado, fora do resultado do dia (${s.det})`]));
   });
   R.forEach(r => { if (r.st === 'Atrasada') ex.push(['bad', r.r, `Saída atrasada em ${fmtDelta(minDiff(ref, r.alvo))} (alvo ${r.alvo.slice(11,16)}${r.prov ? '*' : ''}, ${r.ship}/${r.ws.length} lojas expedidas)`]);
     else if (r.st === 'Em risco') ex.push(['warn', r.r, `Risco de atraso na saída (alvo ${r.alvo.slice(11,16)}${r.prov ? '*' : ''}, ${r.ship}/${r.ws.length} lojas expedidas)`]); });
@@ -2516,7 +2524,7 @@ function renderOps(d0){
       <td>${sc(r.ship, r.ws.length, r.alvo)}</td><td>${stageCell(0,0,null,ref,true)}</td>
       <td class="num">${r.alvo ? r.alvo.slice(11,16) + (r.prov ? '*' : '') : '—'}</td><td class="num st-${r.cls}">${r.real ? tShort(r.real, D) : '—'}</td><td class="st-${r.cls}">${r.st}</td></tr>`;
     r.ws.slice().sort((a, b) => a.l - b.l).forEach(s => {
-      const bc = s.sit !== 'sem' ? 'ok' : 'pend', pc = s.pk ? 'ok' : (s.pkp > 0 ? 'warn' : 'pend'), ec = isShip(s) ? 'ok' : s.sit === 'depois' ? 'bad' : 'pend';
+      const bc = s.sit !== 'sem' && s.sit !== 'canc' ? 'ok' : 'pend', pc = s.pk ? 'ok' : (s.pkp > 0 ? 'warn' : 'pend'), ec = isShip(s) ? 'ok' : s.sit === 'depois' ? 'bad' : 'pend';
       rt += `<tr class="sub" data-p="${i}" hidden><td>↳ ${s.c} – ${esc(s.n)}</td><td>LN${String(s.l).padStart(2,'0')}</td><td>W${String(s.o).padStart(2,'0')}</td><td>1</td><td>${IC(bc)}</td><td>${IC(pc)}${s.pkp != null && !s.pk ? ` ${s.pkp}%` : ''}</td><td>${hasCons() ? IC({ok:'ok', gone:'ok', warn:'warn', pend:'pend'}[consStat(s)]) : '–'}</td><td>${IC(ec)}</td><td>–</td><td></td><td class="num">${isShip(s) ? s.t : s.sit === 'depois' ? s.det : '—'}</td><td>${esc(sitText(s))}</td></tr>`;
     });
   });
