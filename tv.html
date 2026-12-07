@@ -116,6 +116,14 @@ body.empty.tv .wrap{height:auto}
 .wave .sched b{color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}
 .v2tag[hidden]{display:none!important}
 .v2tag{display:inline-block;vertical-align:middle;font-size:.42em;font-weight:800;letter-spacing:.06em;padding:3px 8px;border-radius:5px;background:#F47B20;color:#fff;margin-left:6px}
+.ahead{margin-top:14px;border-top:1px dashed var(--border);padding-top:12px}
+.ahead h3{font-size:14px;font-weight:700;margin:0 0 8px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.ahead h3 small{font-weight:500;color:var(--muted);font-size:12px}
+.ahead .ad{display:grid;grid-template-columns:130px 1fr;gap:10px;align-items:start;margin:8px 0}
+.ahead .ad .lb b{display:block;font-size:13px} .ahead .ad .lb span{font-size:11.5px;color:var(--muted)}
+.ahead .ag{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.ahead .ag .cell{min-height:0}
+body.tv .ahead .ad{grid-template-columns:110px 1fr}
 .cv-an{color:var(--good-ink);font-weight:700}
 .wave .wan{font-size:11.5px;font-weight:700;color:var(--good-ink);margin:-2px 0 4px}
 body.tv .wave .wan{font-size:clamp(11px,.85vw,14px)}
@@ -571,6 +579,7 @@ body.tv .section h2{font-size:clamp(14px,1.05vw,19px)}
     <div class="section gridsec tvp" data-p="1">
       <h2>Ondas e lanes <span class="aside" id="gridAside"></span></h2>
       <div class="gridwrap" id="grid"></div>
+      <div id="ahead"></div>
       <div class="legend">
         <span><i class="sw" style="background:var(--good)"></i>✓ Expedida no dia</span>
         <span><i class="sw" style="background:var(--late)"></i>● Em andamento (pedido em processo)</span>
@@ -829,6 +838,20 @@ function antecView(d){
     const rl = f.rl || f.sdx || f.ts;
     return {...s, st:'exp', sit:undefined, ts:f.ts, t:f.t, fx:f.ts, lx:f.ts, bl:f.sdx || f.ts, rl, rlx:rl, pk:true, pkt:f.ts, pkp:100, cs:f.ts, ...(f.pc != null ? {pc:f.pc, sk:f.sk, pq:f.pq} : {})}; })};
 }
+// antecipação dos próximos dias: lojas do plano dos próximos dias já expedidas até o dia exibido
+function renderAhead(d){
+  const el = $('ahead'); if (!el) return;
+  const i = DAYS.indexOf(d), F = [];
+  for (let k = 1; k <= 7 && F.length < 3; k++) { const x = addDays(d.d, k); if (planDay(x).length) F.push(x); }
+  const got = new Map(F.map(x => [x, new Map()]));
+  for (let j = 0; j <= i; j++) { if (DAYS[j].d < addDays(d.d, -7)) continue;
+    foraClass(j).forEach((v, c) => { if (v.k !== 'antec' || !got.has(v.n)) return; const f = DAYS[j].fora.find(x => x.c === c); if (f && !EXCL.has(c)) got.get(v.n).set(c, f); }); }
+  const blocks = F.map(x => { const M = got.get(x); if (!M.size) return '';
+    const P = planDay(x).filter(p => M.has(p.c)).sort((a, b) => a.o - b.o || a.l - b.l), tot = planDay(x).length, q = P.reduce((t, p) => t + (M.get(p.c).pq || M.get(p.c).pc || 0), 0);
+    return `<div class="ad"><div class="lb"><b>${WDN[wdOf(x)]} ${dm(x)}</b><span>${P.length} de ${tot} lojas${q ? ` · ${nf(Math.round(q))} peças` : ''}</span></div><div class="ag">${P.map(p => { const f = M.get(p.c);
+      return `<div class="cell exp ant" data-tip="${esc(`${p.n} (${p.c}) · onda ${p.o} · LN${String(p.l).padStart(2,'0')} · plano de ${WDN[wdOf(x)]} ${dm(x)} · expedida em ${dm(f.ts)} ${f.t}`)}"><div class="ln"><span>W${String(p.o).padStart(2,'0')} · LN${String(p.l).padStart(2,'0')}</span><span>${p.c}</span></div><div class="nm">${esc(p.n)}</div><div class="st">↑ exp. ${dm(f.ts)} ${f.t}</div></div>`; }).join('')}</div></div>`; }).join('');
+  el.className = blocks ? 'ahead' : ''; el.innerHTML = blocks ? `<h3>Antecipação dos próximos dias <small>lojas do plano dos próximos dias que já foram expedidas</small></h3>${blocks}` : '';
+}
 const anTxt = s => dm(s.an) + ' ' + s.an.slice(11,16);
 function sitText(s, live){
   if (s.st === 'exp') return 'Expedida ' + s.t;
@@ -879,6 +902,7 @@ function cellText(s, D){
 /* Lojas fora do plano do dia: atrasada (o último dia planejado, até 6 dias antes, passou sem expedição),
    antecipada (já atendida no último dia planejado ou sem plano nos 6 dias anteriores), fora do cronograma, ou sem dados (dias anteriores fora da base) */
 function foraClass(i){ return classifyFora(DAYS, i); }
+const opBack = (iso, n) => { let x = iso; while (n > 0) { x = addDays(x, -1); if (wdOf(x) !== 0) n--; } return x; };
 function classifyFora(days, i){
   const D = days[i], byD = new Map(days.map(x => [x.d, new Set(x.stores.filter(s => s.st === 'exp').map(s => s.c).concat(x.fora.map(s => s.c)))]));
   const pw = new Map(); for (let w = 0; w < 6; w++) (DATA.plan[w] || []).forEach(p => { if (!pw.has(p.c)) pw.set(p.c, new Set()); pw.get(p.c).add(w + 1); });
@@ -890,12 +914,14 @@ function classifyFora(days, i){
     if (s.pd) { r = {k:'antec', p:s.pp, n:s.pd, nd:Math.round((Date.parse(s.pd) - Date.parse(D.d)) / 864e5)}; }
     else for (let k = 1; k <= 6; k++) { const p = addDays(D.d, -k); if (!ws.has(wdOf(p))) continue;
       let got = false, unk = false;
-      for (let j = k; j >= 1; j--) { const x = addDays(D.d, -j); if (wdOf(x) === 0) continue; const set = byD.get(x); if (!set) { unk = true; continue; } if (set.has(s.c)) got = true; }
+      // atendida no ciclo de p: expedida no dia p ou antecipada nos dias de operação antes dele (antecipação constante)
+      for (let x = opBack(p, 4); x < D.d; x = addDays(x, 1)) { const set = byD.get(x); if (!set) { if (x >= p) unk = true; continue; } if (set.has(s.c)) got = true; }
       r = got ? {k:'antec', p} : unk ? {k:'unk', p} : {k:'atras', p}; break; }
     if (r.k === 'antec' && !r.n) for (let k = 1; k <= 7; k++) { const x = addDays(D.d, k); if (ws.has(wdOf(x))) { r.n = x; r.nd = k; break; } }
     // Antecipada de verdade = pedido do próximo ciclo do plano (criado a partir de 3 dias antes do próximo dia planejado).
     // Loja já atendida que recebe pedido criado antes disso = pedido extra / complemento.
-    if (r.k === 'antec' && s.sdx && (!r.n || s.sdx < addDays(r.n, -3) + 'T00:00:00')) r.k = 'extra';
+    // (antecipação constante: contam só dias de operação, sem domingo; até 4 dias antes do próximo dia planejado)
+    if (r.k === 'antec' && s.sdx && (!r.n || s.sdx < opBack(r.n, 4) + 'T00:00:00')) r.k = 'extra';
     // pedido criado até o último dia do plano já atendido = sobra/complemento daquele ciclo
     if (r.k === 'antec' && s.sdx && r.p && s.sdx <= r.p + 'T23:59:59') r.k = 'extra';
     // ...e se a loja receber depois outro pedido do mesmo ciclo (criado depois deste, até o dia do plano), este foi um pedido pontual
@@ -1015,6 +1041,7 @@ function render(){
 
   // grid
   $('gridAside').textContent = sat ? '' : 'uma coluna por posição na onda · lane do cronograma';
+  renderAhead(d);
   if (sat) $('grid').innerHTML = '<div class="empty-msg">Sem cronograma neste dia.</div>';
   else $('grid').innerHTML = WLIST().filter(w => !wave || w === wave).map(w => {
     const ws = d.stores.concat(d.excl || []).filter(s => s.o === w).sort((a,b) => a.l - b.l);
@@ -1949,7 +1976,7 @@ function computeDays(oh, agg, PLAN, refDay){
   const pctOf = orders => { let t = 0, d = 0; orders.forEach(r => { const a = agg[r.ord]; if (a) { t += a[0]; d += a[1]; } }); return t ? Math.round(100 * d / t) : null; };
   // separação de todos os pedidos por dia (para a produção real: plano + fora do plano)
   const KD = {}; Object.keys(agg).forEach(o => { const a = agg[o]; if (a && a[5]) a[5].forEach((q, k) => { (KD[toIso(k / 96).slice(0,10)] ||= []).push([o, k, q]); }); });
-  const UO = [];
+  const UO = [], EXPD = {}; // EXPD[dia] = lojas do plano expedidas naquele dia
   const DD = all.map((D, iD) => {
     const usedO = UO[iD] = new Set();
     const endD = D + 'T23:59:59', startW = addDays(D, -7) + 'T23:59:59';
@@ -1996,6 +2023,7 @@ function computeDays(oh, agg, PLAN, refDay){
       Object.assign(e, {st:'nao', sit:'sem', det:''});
       return e;
     });
+    EXPD[D] = new Set(stores.filter(x => x.st === 'exp').map(x => x.c));
     const foraRows = {}; Object.keys(sd).map(Number).forEach(c => { if (!pc.has(c)) foraRows[c] = sd[c]; else if (other[c]) foraRows[c] = other[c]; });
     const fora = Object.keys(foraRows).map(Number).map(c => { const rows = foraRows[c];
       const pw = []; for (let w = 1; w <= 5; w++) (PLAN[w-1] || []).forEach(p => { if (p.c === c) pw.push(`${WDN[w]} (onda ${p.o})`); });
@@ -2012,7 +2040,7 @@ function computeDays(oh, agg, PLAN, refDay){
         let prev = null, nxt = null;
         for (let k = 1; k <= 7; k++) { const x = addDays(D, -k); if (wdOf(x) === w) { prev = x; break; } }
         for (let k = 1; k <= 7; k++) { const x = addDays(D, k); if (wdOf(x) === w) { nxt = x; break; } }
-        const served = prev && ships.some(r => r.c === c && ownW(r) === w && r.ship.slice(0,10) >= prev && r.ship.slice(0,10) < D);
+        const served = prev && (ships.some(r => r.c === c && ownW(r) === w && r.ship.slice(0,10) >= prev && r.ship.slice(0,10) < D) || (EXPD[prev] && EXPD[prev].has(c)));
         e.pd = served ? nxt : prev; e.pp = prev;
       }
       return e;
