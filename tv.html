@@ -1492,6 +1492,8 @@ $('otdGo').onclick = async () => {
     const shot = async o => { holder.innerHTML = '<div class="chart"></div>'; stackChart(holder.firstChild, o.legendOnly ? [] : rows, {big:true, static:true, legendRows:rows, ...o}); await new Promise(r => setTimeout(r, 30)); return h2c(holder, {scale:2, backgroundColor:'#ffffff', windowWidth:1300}); };
     const c = await shot({noLegend:true, h:560}), lg = await shot({legendOnly:true});
     const plan = sum('plan'), ok = sum('ok'), otd = plan ? Math.round(100 * ok / plan) : null;
+    // aderência: lojas do plano atendidas no dia + lojas do plano que já tinham saído antes (antecipadas)
+    const antP = rows.reduce((a, r) => { const d = DAYS[r.i], M = antecMap(r.i); return a + d.stores.filter(x => x.st !== 'exp' && M.has(x.c)).length; }, 0), okA = ok + antP;
     const pptx = new P(); pptx.layout = 'LAYOUT_WIDE'; pptx.title = 'Acompanhamento de plano e OTD';
     const H = k => apCol(k).replace('#','').toUpperCase(), FONT = 'Calibri', INK = '1B3047', INK2 = '5D6E82', NAVY = H('navy'), ACC = H('acc');
     const LG = lightLogo();
@@ -1513,8 +1515,8 @@ $('otdGo').onclick = async () => {
     if (LG) { const lh = .3, lw = Math.min(2.4, lh * LG.w / LG.h); s.addImage({data:LG.src.replace(/^data:/, ''), x:12.93 - lw, y:.28, w:lw, h:lh}); }
     s.addText('Acompanhamento de plano & OTD', {x:.55, y:.24, w:10.2, h:.45, fontFace:FONT, fontSize:20, bold:true, color:INK, isTextBox:true});
     s.addText(`${per} · CD Outbound`, {x:.55, y:.64, w:10.2, h:.28, fontFace:FONT, fontSize:11, color:INK2, isTextBox:true});
-    const pct = plan ? Math.round(100 * ok / plan) : null;
-    const cards = [['Aderência ao plano', pct == null ? '—' : pct + '%', plan ? `${ok} de ${plan} lojas do plano no dia correto` : 'sem plano no período', pct == null ? INK2 : pct >= 95 ? '1F8A4C' : pct >= 80 ? 'B7791F' : 'C0352C'],
+    const pct = plan ? Math.round(100 * okA / plan) : null;
+    const cards = [['Aderência ao plano', pct == null ? '—' : pct + '%', plan ? `${okA} de ${plan} lojas do plano atendidas${antP ? ` (${antP} antecipadas)` : ''}` : 'sem plano no período', pct == null ? INK2 : pct >= 95 ? '1F8A4C' : pct >= 80 ? 'B7791F' : 'C0352C'],
       ['Pedidos atrasados', String(sum('atras')), 'saíram depois do dia previsto', INK], ['Pedidos antecipados', String(sum('antec')), 'pedido do próximo dia do plano', INK],
       ['Total de pedidos realizados', String(sum('tot')), 'lojas expedidas no período', INK]];
     const cw = (12.33 - .2 * 3) / 4;
