@@ -1576,7 +1576,10 @@ $('wrGo').onclick = async () => {
     const LG = lightLogo(), R = evoRows(), xo = extraOff();
     for (const w of W) {
       const idx = w.idx.slice().sort((a, b) => a - b), rows = R.filter(r => idx.includes(r.i));
-      const prod = idx.map(i => ({i, d:DAYS[i], q:prodDay(i)})).filter(x => x.q > 0);
+      // dia sem separação registrada mas com lojas expedidas (ex.: domingo): usa as peças das lojas expedidas no dia, como no cartão "Total do dia"
+      const shipPc = d => d.stores.filter(x => x.st === 'exp').concat(d.fora).reduce((t, x) => t + (x.pc || 0), 0);
+      const prod = idx.map(i => { const q = prodDay(i), sp = shipPc(DAYS[i]); return sp && q < sp * .1 ? {i, d:DAYS[i], q:sp, ship:true} : {i, d:DAYS[i], q}; }).filter(x => x.q > 0);
+      const shipDaysTxt = prod.filter(x => x.ship).map(x => `${x.d.wd} ${dm(x.d.d)}`);
       const sum = k => rows.reduce((a, r) => a + (r[k] || 0), 0), plan = sum('plan'), ok = sum('ok'), tot = sum('tot');
       const opDays = prod.length, avgQ = opDays ? Math.round(prod.reduce((a, x) => a + x.q, 0) / opDays) : 0;
       const shipDays = rows.filter(r => r.tot).length, avgT = shipDays ? Math.round(tot / shipDays) : 0, pct = plan ? 100 * ok / plan : null;
@@ -1603,7 +1606,7 @@ $('wrGo').onclick = async () => {
       // esquerda: produção
       s.addText(`Produção total – ${per} (${dm(fd)} a ${dm(ld)})`, {x:LX, y:TY, w:LW, h:.28, fontFace:FONT, fontSize:13, bold:true, color:INK, margin:0, isTextBox:true});
       const lc = (LW - .15) / 2;
-      card(LX, CY, lc, CH, 'Peças separadas na semana', nf(totQ), `${opDays} dia(s) de operação · plano + fora do plano`);
+      card(LX, CY, lc, CH, 'Produção da semana (peças)', nf(totQ), `${opDays} dia(s) de operação · plano + fora do plano`);
       card(LX + lc + .15, CY, lc, CH, 'Média por dia', nf(avgQ), peak ? `pico: ${peak.d.wd} ${dm(peak.d.d)} · ${nf(peak.q)}` : '');
       if (prod.length) s.addChart(pptx.ChartType.bar, [{name:'Produção total', labels:prod.map(x => `${x.d.wd} ${dm(x.d.d)}${x.d.today ? '*' : ''}`), values:prod.map(x => x.q)}],
         {x:LX - .05, y:2.55, w:LW + .1, h:3.7, barDir:'col', barGapWidthPct:55, chartColors:['D9540B'], showValue:true, dataLabelPosition:'outEnd', dataLabelFormatCode:'[>=1000]#,##0.0,"k";#,##0',
@@ -1627,7 +1630,7 @@ $('wrGo').onclick = async () => {
         s.addImage({data:c.toDataURL('image/png'), x:RX + (RW - iw) / 2, y:2.5, w:iw, h:ih});
         s.addImage({data:lg.toDataURL('image/png'), x:RX + (RW - lw) / 2, y:2.5 + ih + .05, w:lw, h:lh});
       }
-      s.addText(`Fonte: Acompanhamento de Pedido · ${per} (${dm(w.ws)}–${dm(addDays(w.ws, 6))}) · última expedição ${DATA.lastShip} · produção = peças separadas no dia (pedidos do plano e fora do plano)${EXCL.size ? ` · ${EXCL.size} loja(s) desconsiderada(s)` : ''}${xo ? ` · ${xo} pedido(s) extra(s) desconsiderado(s)` : ''}${idx.some(i => DAYS[i].today) ? ' · * dia em andamento' : ''}. Meta de lojas: seg a qui 36 · sex 32.`,
+      s.addText(`Fonte: Acompanhamento de Pedido · ${per} (${dm(w.ws)}–${dm(addDays(w.ws, 6))}) · última expedição ${DATA.lastShip} · produção = peças separadas no dia (pedidos do plano e fora do plano)${shipDaysTxt.length ? `; ${shipDaysTxt.join(', ')}: sem separação registrada, mostra as peças das lojas expedidas no dia` : ''}${EXCL.size ? ` · ${EXCL.size} loja(s) desconsiderada(s)` : ''}${xo ? ` · ${xo} pedido(s) extra(s) desconsiderado(s)` : ''}${idx.some(i => DAYS[i].today) ? ' · * dia em andamento' : ''}. Meta de lojas: seg a qui 36 · sex 32.`,
         {x:LX, y:6.36, w:12.43, h:.22, fontFace:FONT, fontSize:8.5, color:INK2, margin:0, isTextBox:true});
       s.addText([{text:'Key takeaway: ', options:{bold:true, color:ORANGE}}, {text:kt, options:{color:'262626'}}], {x:LX, y:6.72, w:9.85, h:.55, fontFace:FONT, fontSize:11.5, valign:'top', margin:0, isTextBox:true});
       if (LG) { const lh = .34, lw = Math.min(2.4, lh * LG.w / LG.h); s.addImage({data:LG.src.replace(/^data:/, ''), x:12.88 - lw, y:6.78, w:lw, h:lh}); }
