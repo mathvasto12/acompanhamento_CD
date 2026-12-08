@@ -1480,12 +1480,12 @@ function otdPaint(){
   $('otdN').textContent = otdSel.size ? `${otdSel.size} dia(s) selecionado(s)` : 'nenhum dia selecionado';
 }
 const otdLastWeek = () => { const W = kpiWeeks().filter(w => w.idx.some(i => DAYS[i].stores.length)); return new Set(W.length ? W[W.length - 1].idx : []); }; // última semana com dias de plano
-$('bOtd').onclick = () => { if (!otdSel.size || [...otdSel].some(i => i >= DAYS.length)) otdSel = otdLastWeek(); $('otdMsg').textContent = ''; otdPaint(); $('mOtd').classList.add('on'); };
+$('bOtd').onclick = () => { otdSel = new Set([...otdSel].filter(i => DAYS[i] && !DAYS[i].future)); if (!otdSel.size) otdSel = otdLastWeek(); $('otdMsg').textContent = ''; otdPaint(); $('mOtd').classList.add('on'); };
 $('otdClose').onclick = () => $('mOtd').classList.remove('on');
 document.querySelectorAll('#otdQuick button').forEach(b => b.onclick = () => { const q = b.dataset.q, all = DAYS.map((_, i) => i).filter(i => !DAYS[i].future);
   otdSel = q === 'wk' ? otdLastWeek() : q === '7' ? new Set(all.slice(-7)) : q === 'all' ? new Set(all) : new Set(); $('otdMsg').textContent = ''; otdPaint(); });
 $('otdGo').onclick = async () => {
-  const sel = [...otdSel].filter(i => i >= 0 && i < DAYS.length).sort((a, b) => a - b);
+  const sel = [...otdSel].filter(i => i >= 0 && i < DAYS.length && !DAYS[i].future).sort((a, b) => a - b);
   if (!sel.length) { $('otdMsg').textContent = 'Escolha pelo menos um dia.'; return; }
   const btn = $('otdGo'); btn.disabled = true; const keepTheme = document.documentElement.dataset.theme;
   const holder = document.createElement('div'); holder.style.cssText = 'position:fixed;left:-20000px;top:0;width:1200px;background:#fff;padding:0';
@@ -1655,15 +1655,17 @@ let repSel = new Set();
 function repPaint(){
   $('repDays').innerHTML = DAYS.map((d, i) => d.future ? '' : `<label class="${repSel.has(i) ? 'on' : ''}"><input type="checkbox" data-i="${i}" ${repSel.has(i) ? 'checked' : ''}><span>${d.wd} ${dm(d.d)}${d.today ? ' <small>parcial</small>' : ''}</span></label>`).join('');
   $('repDays').querySelectorAll('input').forEach(cb => cb.onchange = () => { const i = +cb.dataset.i; cb.checked ? repSel.add(i) : repSel.delete(i); repPaint(); });
+  repSel = new Set([...repSel].filter(i => DAYS[i] && !DAYS[i].future)); // dias futuros nunca entram (não aparecem na lista)
   $('repN').textContent = repSel.size ? `${repSel.size} dia(s) selecionado(s)` : 'nenhum dia selecionado';
 }
-function repOpen(){ if (!repSel.size || [...repSel].some(i => i >= DAYS.length)) repSel = new Set([iDay]); $('repMsg').textContent = ''; repPaint(); $('mRep').classList.add('on'); }
+const curReal = () => DAYS[iDay] && !DAYS[iDay].future ? iDay : lastReal();
+function repOpen(){ repSel = new Set([...repSel].filter(i => DAYS[i] && !DAYS[i].future)); if (!repSel.size) repSel = new Set([curReal()]); $('repMsg').textContent = ''; repPaint(); $('mRep').classList.add('on'); }
 $('bRep').onclick = repOpen;
 $('repClose').onclick = () => $('mRep').classList.remove('on');
 document.querySelectorAll('.rquick button').forEach(b => b.onclick = () => {
   const q = b.dataset.q, n = DAYS.length;
   const RI = DAYS.map((_, i) => i).filter(i => !DAYS[i].future);
-  repSel = q === 'all' ? new Set(RI) : q === '7' ? new Set(RI.slice(-7)) : q === 'cur' ? new Set([iDay]) : new Set();
+  repSel = q === 'all' ? new Set(RI) : q === '7' ? new Set(RI.slice(-7)) : q === 'cur' ? new Set([curReal()]) : new Set();
   repPaint();
 });
 const repNum = v => { const s = String(v ?? '').trim().replace(/\./g, ''); return /^-?\d+$/.test(s) ? +s : (v ?? '').toString().trim(); };
@@ -1699,7 +1701,7 @@ function repDayData(d){ // lê o que o painel mostrou para o dia (chamado logo d
   return {res, ondas, lanes, wpt, dsp, wtl, rotas, exc, cv, ahead};
 }
 async function repRun(fmt){
-  const sel = [...repSel].filter(i => i >= 0 && i < DAYS.length).sort((a, b) => a - b);
+  const sel = [...repSel].filter(i => i >= 0 && i < DAYS.length && !DAYS[i].future).sort((a, b) => a - b);
   if (!sel.length) { $('repMsg').textContent = 'Escolha pelo menos um dia.'; return; }
   const btns = [...document.querySelectorAll('#mRep button')]; btns.forEach(b => b.disabled = true);
   const keep = {iDay, wave, theme:document.documentElement.dataset.theme, tv:inTv()};
