@@ -2107,7 +2107,8 @@ function computeDays(oh, agg, PLAN, refDay, CX){
         let prev = null, nxt = null;
         for (let k = 1; k <= 7; k++) { const x = addDays(D, -k); if (wdOf(x) === w) { prev = x; break; } }
         for (let k = 1; k <= 7; k++) { const x = addDays(D, k); if (wdOf(x) === w) { nxt = x; break; } }
-        const served = prev && (ships.some(r => r.c === c && ownW(r) === w && r.ship.slice(0,10) >= prev && r.ship.slice(0,10) < D) || (EXPD[prev] && EXPD[prev].has(c)));
+        // o dia anterior desse plano já foi atendido (no dia ou antecipado nos dias de operação antes dele)?
+        const served = prev && (ships.some(r => r.c === c && ownW(r) === w && r.ship.slice(0,10) >= opBack(prev, 4) && r.ship.slice(0,10) < D && (!r.sd || r.sd > addDays(prev, -8))) || (EXPD[prev] && EXPD[prev].has(c)));
         e.pd = served ? nxt : prev; e.pp = prev;
       }
       return e;
