@@ -2945,6 +2945,12 @@ if (GH) {
   });
   // TV: busca a cada minuto e atualiza quando houver publicação nova
   if (TV_ONLY) setInterval(() => pubFetch().then(P => { if (P && P.pub && P.pub !== PUB_AT) pubApply(P); }), 60000);
+  // TV: quando uma versão nova do painel (tv.html) é enviada ao GitHub, recarrega a página sozinha
+  if (TV_ONLY) { let ver = null;
+    const hashOf = t => { let h = 0; for (let k = 0; k < t.length; k++) h = (h * 31 + t.charCodeAt(k)) | 0; return h; };
+    const chkVer = async () => { try { const r = await fetch(location.pathname + '?v=' + Date.now(), {cache:'no-store'}); if (!r.ok) return;
+      const h = hashOf(await r.text()); if (ver === null) ver = h; else if (h !== ver) location.reload(); } catch(e) {} };
+    chkVer(); setInterval(chkVer, 5 * 60000); }
 }
 if (TV_ONLY) {
   document.body.classList.add('tvpage', 'tv'); tvClock(); setInterval(tvClock, 15000); render();
