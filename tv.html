@@ -786,6 +786,10 @@ function rebuildDays(){ // aplica lojas desconsideradas e pedidos extras descons
   DAYS = B.map(d => { const fora = d.fora.filter(f => !off(d.d + '|' + f.c)); if (fora.length === d.fora.length) return d;
     const ts = d.stores.filter(s => s.st === 'exp').map(s => s.ts).concat(fora.map(s => s.ts)).sort();
     return {...d, fora, xoff:d.fora.length - fora.length, tot:d.stores.filter(s => s.st === 'exp').length + fora.length, last:ts.length ? ts[ts.length-1].slice(11,16) : null}; });
+  // pedido cancelado / MFD, mas a loja já foi atendida por antecipação para este dia: volta ao resultado como antecipada
+  DAYS = DAYS.map((d, i) => { const ox = (d.excl || []).filter(s => isOffSit(s) && !EXCL.has(s.c)); if (!ox.length) return d;
+    const M = antecMap(i), back = ox.filter(s => M.has(s.c)); if (!back.length) return d; const bs = new Set(back.map(s => s.c));
+    return {...d, stores: d.stores.concat(back).sort((a, b) => a.o - b.o || a.l - b.l), excl: d.excl.filter(s => !bs.has(s.c))}; });
   // dias futuros só aparecem se já tiverem loja antecipada ou pedido em processo
   // ...e nunca um dia que já passou no relógio (base desatualizada)
   const hoje = localIso().slice(0,10);
@@ -1095,7 +1099,7 @@ function render(){
     for (let k = 0; k < 9; k++) {
       const s = ws[k];
       if (!s) { cells.push('<div class="cell empty"></div>'); continue; }
-      const off = EXCL.has(s.c) || isOffSit(s), lx = lastTxt(s);
+      const off = EXCL.has(s.c) || (isOffSit(s) && !s.an), lx = lastTxt(s);
       const lxLine = '';
       cells.push(`<div class="cell ${off ? 'off' : s.an ? 'exp ant' : d.future && s.st === 'nao' ? 'fut' : shipCls(s, d.d)}" data-tip="${esc(s.c + ' – ' + s.n + ' · LN' + String(s.l).padStart(2,'0') + ' · ' + (off ? (isOffSit(s) && !EXCL.has(s.c) ? offLbl(s) + ' · ' + s.det + ' · fora do resultado do dia' : 'desconsiderada no painel') : sitText(s)))}">
         <div class="ln"><span>LN${String(s.l).padStart(2,'0')}</span><span>${s.c}</span></div>
@@ -1697,7 +1701,7 @@ function repDayData(d){ // lê o que o painel mostrou para o dia (chamado logo d
   WLIST().forEach(w => { const ws = d.stores.filter(s => s.o === w); if (!ws.length) return; const A = waveAgg(ws), S = schedFor(d.d, w);
     ondas.push([isoSerial(d.d), 'W' + String(w).padStart(2,'0'), S.rel ? `${S.rel}–${S.fim || '—'}` : '', ws.length, ws.filter(s => s.st === 'exp').length, ws.filter(s => s.st === 'proc').length, A.pc, A.sk, A.ini ? tShort(A.ini, d.d) : '', A.fim ? tShort(A.fim, d.d) : 'em aberto']); });
   if (d.stores.length) { const A = waveAgg(d.stores); ondas.push([isoSerial(d.d), 'Total', '', d.stores.length, exp.length, d.stores.filter(s => s.st === 'proc').length, A.pc, A.sk, A.ini ? tShort(A.ini, d.d) : '', A.fim ? tShort(A.fim, d.d) : 'em aberto']); }
-  const lanes = d.stores.concat(d.excl || []).slice().sort((a, b) => a.o - b.o || a.l - b.l).map(s => [isoSerial(d.d), 'W' + String(s.o).padStart(2,'0'), 'LN' + String(s.l).padStart(2,'0'), s.c, s.n, EXCL.has(s.c) ? 'desconsiderada' : isOffSit(s) && s.st !== 'exp' ? offLbl(s) + ' (fora do resultado)' : sitText(s), EXCL.has(s.c) ? '' : cellText(s)]);
+  const lanes = d.stores.concat(d.excl || []).slice().sort((a, b) => a.o - b.o || a.l - b.l).map(s => [isoSerial(d.d), 'W' + String(s.o).padStart(2,'0'), 'LN' + String(s.l).padStart(2,'0'), s.c, s.n, EXCL.has(s.c) ? 'desconsiderada' : isOffSit(s) && !s.an && s.st !== 'exp' ? offLbl(s) + ' (fora do resultado)' : sitText(s), EXCL.has(s.c) ? '' : cellText(s)]);
   const tbl = sel => { const t = document.querySelector(sel + ' table'); return t ? [...t.querySelectorAll('tbody tr')].map(cellsOf) : []; };
   const wpt = tbl('#wpt').map(r => [isoSerial(d.d), ...r.map(repNum)]);
   const dsp = tbl('#dispatch').map(r => [isoSerial(d.d), ...r]);
