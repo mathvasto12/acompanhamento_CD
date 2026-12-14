@@ -1464,8 +1464,8 @@ $('kpiGo').onclick = async () => {
   W.forEach(w => {
     const first = c;
     for (let k = 0; k < 7; k++) { const iso = addDays(w.ws, k);
-      const i = DAYS.findIndex(d => d.d === iso && !d.future), v = i >= 0 ? kpiDay(i) : frOf(iso) ? frKpi(iso) : null;
-      if (k === 0 && !v) continue; // domingo só aparece quando tem registro na base (expedição ou fill rate)
+      const i = DAYS.findIndex(d => d.d === iso && !d.future), v = i >= 0 ? kpiDay(i) : null;
+      if (k === 0 && !v) continue; // domingo só aparece quando tem registro na base
       cols[c] = {w:9}; head[2][c] = {v:MES[+iso.slice(5,7) - 1], s:'wh'}; head[3][c] = {v:'WK' + w.wk, s:'horange'}; head[4][c] = {v:WDN2[k] + (v && v.parcial ? '*' : ''), s:'hc'}; head[5][c] = {v:dm(iso), s:'hc'};
       K.forEach(([l, key], j) => { const r = 7 + j;
         if (key.startsWith('=')) { const [a, b] = key.slice(1).split('/'); const A = v && v[a], B = v && v[b];
@@ -1484,10 +1484,10 @@ $('kpiGo').onclick = async () => {
     else body[j][1] = {f:wkCols.map(x => `${colL(x)}${7 + j}`).join('+'), v:sums[key] || 0, s:'wint'}; });
   for (let x = 0; x < c; x++) if (!cols[x]) cols[x] = {w:9};
   const notes = [[], [{v:'* dia em andamento na base (parcial). Domingo só aparece quando há registro na base. Peças, SKUs e linhas separadas = tudo o que o CD separou no dia (plano do dia, antecipações para os próximos dias, atrasadas e extras), a mesma regra do Weekly review, da Production Curve e do Relatório; dia sem separação registrada (ex.: domingo) usa as lojas expedidas no dia. Dias sem registro ficam em branco.', s:'note'}],
-    ...(DATA.fr ? [[{v:'Fill Rate (mesma regra do Outbound Performance) = (Σ solicitado − Σ falta) ÷ Σ solicitado, por data de atividade, todas as lojas e setores (aba FILL RATE); falta = solicitado − separado por linha. SKUs da aba FILL RATE OUT com "Considerar FR? = N" ficam fora entre a data de inclusão e a de exclusão.', s:'note'}]] : []),
+    ...(DATA.fr ? [[{v:'Fill Rate (mesma regra do Outbound Performance) = (Σ solicitado − Σ falta) ÷ Σ solicitado, por data de atividade, nos dias de operação do painel (os mesmos dias do Plano & OTD; domingo só entra quando há expedição), todas as lojas e setores (aba FILL RATE); falta = solicitado − separado por linha. SKUs da aba FILL RATE OUT com "Considerar FR? = N" ficam fora entre a data de inclusão e a de exclusão.', s:'note'}]] : []),
     [{v:'Dia correto = lojas do cronograma do dia expedidas no próprio dia. Atrasadas = o último dia planejado (até 6 dias antes) passou sem expedição. Antecipadas = pedido do próximo dia do plano expedido antes. Pedido extra = loja já atendida no último dia do plano que recebeu pedido criado depois (complemento). On time = expedidas até o horário de entrada na expedição da onda.', s:'note'}]];
   const resumo = W.map(w => { const g = k => w.idx.reduce((a, i) => { const v = kpiDay(i)[k]; return a + (typeof v === 'number' ? v : 0); }, 0);
-    return [`WK${w.wk}`, `P${String(w.p).padStart(2,'0')}`, isoSerial(w.ws), isoSerial(addDays(w.ws, 6)), g('plan'), g('okA'), g('plan') ? g('okA') / g('plan') : null, g('tot'), g('atras'), g('antNx'), g('extra'), g('ok') ? g('onT') / g('ok') : null, g('pc') || null, g('sk') || null, g('ln') || null, ...(DATA.fr ? (() => { const x = frSum([0,1,2,3,4,5,6].map(k => addDays(w.ws, k))); return [x ? x.o : null, x ? x.a : null, x ? x.r : null]; })() : []), w.idx.some(i => DAYS[i].today) ? 'parcial' : '']; });
+    return [`WK${w.wk}`, `P${String(w.p).padStart(2,'0')}`, isoSerial(w.ws), isoSerial(addDays(w.ws, 6)), g('plan'), g('okA'), g('plan') ? g('okA') / g('plan') : null, g('tot'), g('atras'), g('antNx'), g('extra'), g('ok') ? g('onT') / g('ok') : null, g('pc') || null, g('sk') || null, g('ln') || null, ...(DATA.fr ? (() => { const x = frSum(w.idx.map(i => DAYS[i].d)); return [x ? x.o : null, x ? x.a : null, x ? x.r : null]; })() : []), w.idx.some(i => DAYS[i].today) ? 'parcial' : '']; });
   const blob = xlsxBlob([
     {name:'KPIs semanais', noHead:true, grid:false, freeze:{c:2, r:6}, cols, heights:[26, 14, 18, 18, 18, 18, ...K.map(() => 20)], rows:[...head, ...body, ...notes]},
     {name:'Resumo por semana', cols:[{h:'Semana',w:9},{h:'Período',w:8},{h:'Início',w:11,f:'date'},{h:'Fim',w:11,f:'date'},{h:'Lojas planejadas',w:11,f:'int'},{h:'Atendidas do plano (dia correto + antecipadas)',w:14,f:'int'},{h:'Aderência',w:10,f:'pct'},{h:'Total expedido',w:10,f:'int'},{h:'Atrasadas',w:10,f:'int'},{h:'Antecipadas da semana seguinte',w:12,f:'int'},{h:'Pedidos extras',w:11,f:'int'},{h:'On time',w:9,f:'pct'},{h:'Peças separadas',w:12,f:'int'},{h:'SKUs',w:10,f:'int'},{h:'Linhas separadas',w:12,f:'int'},...(DATA.fr ? [{h:'FR · peças solicitadas',w:12,f:'int'},{h:'FR · peças atendidas',w:12,f:'int'},{h:'Fill Rate',w:9,f:'pct'}] : []),{h:'Obs.',w:9}],
@@ -1555,7 +1555,7 @@ $('otdGo').onclick = async () => {
       ['Pedidos atrasados', String(sum('atras')), 'saíram depois do dia previsto', INK], ['Pedidos antecipados', String(antNx), antNx ? `lojas da semana seguinte já faturadas\n${[...antDays].sort().map(x => WDN[wdOf(x)] + ' ' + dm(x)).join(', ')}` : 'nenhuma loja do período seguinte já faturada', INK],
       ['Total de pedidos realizados', String(sum('tot')), 'lojas faturadas no período', INK]];
     // Fill Rate do período (mesma regra do Outbound Performance): todas as datas de atividade do período
-    const frDates = []; if (contig) for (let x = a; x <= b; x = addDays(x, 1)) frDates.push(x); else sel.forEach(i => frDates.push(DAYS[i].d));
+    const frDates = sel.map(i => DAYS[i].d); // mesmos dias de operação do relatório e dos KPIs semanais
     const FR = DATA.fr ? frSum(frDates) : null, frPct = v => (100 * v).toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2}) + '%';
     if (DATA.fr) cards[3][0] = 'Total de pedidos'; cards.push(['Fill Rate', FR ? frPct(FR.r) : '—', FR ? `${FR.a.toLocaleString('pt-BR')} de ${FR.o.toLocaleString('pt-BR')} peças atendidas\n${FR.f.toLocaleString('pt-BR')} peças em falta` : 'sem dados de Fill Rate no período', FR ? (FR.r >= .99 ? '1F8A4C' : FR.r >= .97 ? 'B7791F' : 'C0352C') : INK2]);
     const NC = cards.length, cw = (12.33 - .2 * (NC - 1)) / NC;
