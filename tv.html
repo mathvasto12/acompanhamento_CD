@@ -1419,6 +1419,9 @@ function kpiWeeks(){
 // antecipadas (fechamento do período) = lojas de um dia do plano DEPOIS do período que já foram faturadas dentro dele
 const antPlanOf = i => { const d = DAYS[i], M = antecMap(i); return d.stores.filter(x => x.st !== 'exp' && M.has(x.c)).length; };
 const antAfter = (i, lastD) => { let n = 0; foraClass(i).forEach(v => { if (v.k === 'antec' && v.n && v.n > lastD) n++; }); return n; };
+// Fill Rate por data de atividade: [solicitado, falta, linhas, solicitado de SKUs fora do FR]
+const frOf = iso => { const a = DATA.fr && DATA.fr[iso]; return a && a[0] ? {o:a[0], f:a[1], a:a[0] - a[1], n:a[2]} : null; };
+const frSum = isos => { let o = 0, f = 0, n = 0; isos.forEach(d => { const x = frOf(d); if (x) { o += x.o; f += x.f; n += x.n; } }); return o ? {o, f, a:o - f, n, r:(o - f) / o} : null; };
 function kpiDay(i){
   const d = DAYS[i], P = d.stores, exp = P.filter(s => s.st === 'exp'), FC = foraCount(i);
   const onT = exp.filter(s => { const e = planDT(d.d, schedFor(d.d, s.o).ent); return !e || s.ts <= e; }).length;
@@ -1426,8 +1429,9 @@ function kpiDay(i){
   const antP = P.length ? antPlanOf(i) : null, wkEnd = addDays(fiscalOf(d.d).ws, 6);
   const pr = prodOf(i);
   return {plan:P.length || null, ok:P.length ? exp.length : null, antP, okA:P.length ? exp.length + antP : null, antNx:FC.unk ? null : antAfter(i, wkEnd), tot:d.tot, atras:FC.unk ? null : FC.atras, antec:FC.unk ? null : FC.antec, extra:FC.unk ? null : FC.extra, onT:exp.length ? onT : null,
-    pc:pr.q || null, sk:pr.sk || null, ln:pr.ln || null, parcial:d.today, unk:FC.unk};
+    pc:pr.q || null, sk:pr.sk || null, ln:pr.ln || null, parcial:d.today, unk:FC.unk, ...frKpi(d.d)};
 }
+const frKpi = iso => { const x = frOf(iso); return {frO:x ? x.o : null, frA:x ? x.a : null}; };
 let kpiSel = new Set();
 function kpiPaint(){
   const W = kpiWeeks();
@@ -1447,7 +1451,8 @@ $('kpiGo').onclick = async () => {
   const WDN2 = ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'], MES = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
   // linhas de KPI: [rótulo, campo ou fórmula]
   const K = [['Lojas planejadas (plano do dia)','plan'],['Lojas Expedidas no dia correto vs Plano','ok'],['Lojas do plano antecipadas (saíram antes do dia)','antP'],['Lojas do plano atendidas (dia correto + antecipadas)','okA'],['Aderência (atendidas ÷ planejadas)','=okA/plan'],['Total de lojas expedidas no dia','tot'],
-    ['Lojas Atrasadas','atras'],['Antecipadas da semana seguinte (já faturadas)','antNx'],['Pedidos extras (lojas já atendidas)','extra'],['Expedidas no horário (até a entrada na expedição)','onT'],['On time (no horário ÷ dia correto)','=onT/ok'],['Peças separadas','pc'],['SKUs','sk'],['Linhas separadas','ln']];
+    ['Lojas Atrasadas','atras'],['Antecipadas da semana seguinte (já faturadas)','antNx'],['Pedidos extras (lojas já atendidas)','extra'],['Expedidas no horário (até a entrada na expedição)','onT'],['On time (no horário ÷ dia correto)','=onT/ok'],['Peças separadas','pc'],['SKUs','sk'],['Linhas separadas','ln'],
+    ...(DATA.fr ? [['Fill Rate · peças solicitadas','frO'],['Fill Rate · peças atendidas (solicitado − falta)','frA'],['Fill Rate (atendidas ÷ solicitadas)','=frA/frO']] : [])];
   const rowOf = {}; K.forEach(([l, k], j) => { if (!k.startsWith('=')) rowOf[k] = 7 + j; });
   const cols = [{w:44}, {w:11}], head = [[], [], [], [], [], []], body = K.map(([l]) => [{v:l, s:'lbl'}, null]);
   head[0][0] = {v:'KPIs semanais · Outbound', s:'title'};
@@ -1459,8 +1464,8 @@ $('kpiGo').onclick = async () => {
   W.forEach(w => {
     const first = c;
     for (let k = 0; k < 7; k++) { const iso = addDays(w.ws, k);
-      const i = DAYS.findIndex(d => d.d === iso && !d.future), v = i >= 0 ? kpiDay(i) : null;
-      if (k === 0 && !v) continue; // domingo só aparece quando tem registro na base
+      const i = DAYS.findIndex(d => d.d === iso && !d.future), v = i >= 0 ? kpiDay(i) : frOf(iso) ? frKpi(iso) : null;
+      if (k === 0 && !v) continue; // domingo só aparece quando tem registro na base (expedição ou fill rate)
       cols[c] = {w:9}; head[2][c] = {v:MES[+iso.slice(5,7) - 1], s:'wh'}; head[3][c] = {v:'WK' + w.wk, s:'horange'}; head[4][c] = {v:WDN2[k] + (v && v.parcial ? '*' : ''), s:'hc'}; head[5][c] = {v:dm(iso), s:'hc'};
       K.forEach(([l, key], j) => { const r = 7 + j;
         if (key.startsWith('=')) { const [a, b] = key.slice(1).split('/'); const A = v && v[a], B = v && v[b];
@@ -1479,13 +1484,14 @@ $('kpiGo').onclick = async () => {
     else body[j][1] = {f:wkCols.map(x => `${colL(x)}${7 + j}`).join('+'), v:sums[key] || 0, s:'wint'}; });
   for (let x = 0; x < c; x++) if (!cols[x]) cols[x] = {w:9};
   const notes = [[], [{v:'* dia em andamento na base (parcial). Domingo só aparece quando há registro na base. Peças, SKUs e linhas separadas = tudo o que o CD separou no dia (plano do dia, antecipações para os próximos dias, atrasadas e extras), a mesma regra do Weekly review, da Production Curve e do Relatório; dia sem separação registrada (ex.: domingo) usa as lojas expedidas no dia. Dias sem registro ficam em branco.', s:'note'}],
+    ...(DATA.fr ? [[{v:'Fill Rate (mesma regra do Outbound Performance) = (Σ solicitado − Σ falta) ÷ Σ solicitado, por data de atividade, todas as lojas e setores (aba FILL RATE); falta = solicitado − separado por linha. SKUs da aba FILL RATE OUT com "Considerar FR? = N" ficam fora entre a data de inclusão e a de exclusão.', s:'note'}]] : []),
     [{v:'Dia correto = lojas do cronograma do dia expedidas no próprio dia. Atrasadas = o último dia planejado (até 6 dias antes) passou sem expedição. Antecipadas = pedido do próximo dia do plano expedido antes. Pedido extra = loja já atendida no último dia do plano que recebeu pedido criado depois (complemento). On time = expedidas até o horário de entrada na expedição da onda.', s:'note'}]];
   const resumo = W.map(w => { const g = k => w.idx.reduce((a, i) => { const v = kpiDay(i)[k]; return a + (typeof v === 'number' ? v : 0); }, 0);
-    return [`WK${w.wk}`, `P${String(w.p).padStart(2,'0')}`, isoSerial(w.ws), isoSerial(addDays(w.ws, 6)), g('plan'), g('okA'), g('plan') ? g('okA') / g('plan') : null, g('tot'), g('atras'), g('antNx'), g('extra'), g('ok') ? g('onT') / g('ok') : null, g('pc') || null, g('sk') || null, g('ln') || null, w.idx.some(i => DAYS[i].today) ? 'parcial' : '']; });
+    return [`WK${w.wk}`, `P${String(w.p).padStart(2,'0')}`, isoSerial(w.ws), isoSerial(addDays(w.ws, 6)), g('plan'), g('okA'), g('plan') ? g('okA') / g('plan') : null, g('tot'), g('atras'), g('antNx'), g('extra'), g('ok') ? g('onT') / g('ok') : null, g('pc') || null, g('sk') || null, g('ln') || null, ...(DATA.fr ? (() => { const x = frSum([0,1,2,3,4,5,6].map(k => addDays(w.ws, k))); return [x ? x.o : null, x ? x.a : null, x ? x.r : null]; })() : []), w.idx.some(i => DAYS[i].today) ? 'parcial' : '']; });
   const blob = xlsxBlob([
     {name:'KPIs semanais', noHead:true, grid:false, freeze:{c:2, r:6}, cols, heights:[26, 14, 18, 18, 18, 18, ...K.map(() => 20)], rows:[...head, ...body, ...notes]},
-    {name:'Resumo por semana', cols:[{h:'Semana',w:9},{h:'Período',w:8},{h:'Início',w:11,f:'date'},{h:'Fim',w:11,f:'date'},{h:'Lojas planejadas',w:11,f:'int'},{h:'Atendidas do plano (dia correto + antecipadas)',w:14,f:'int'},{h:'Aderência',w:10,f:'pct'},{h:'Total expedido',w:10,f:'int'},{h:'Atrasadas',w:10,f:'int'},{h:'Antecipadas da semana seguinte',w:12,f:'int'},{h:'Pedidos extras',w:11,f:'int'},{h:'On time',w:9,f:'pct'},{h:'Peças separadas',w:12,f:'int'},{h:'SKUs',w:10,f:'int'},{h:'Linhas separadas',w:12,f:'int'},{h:'Obs.',w:9}],
-      rows:resumo.map((r, k) => { const n = k + 2; r[6] = {f:`IFERROR(F${n}/E${n},"")`, v:r[6] ?? '', s:'pct'}; return r; })}
+    {name:'Resumo por semana', cols:[{h:'Semana',w:9},{h:'Período',w:8},{h:'Início',w:11,f:'date'},{h:'Fim',w:11,f:'date'},{h:'Lojas planejadas',w:11,f:'int'},{h:'Atendidas do plano (dia correto + antecipadas)',w:14,f:'int'},{h:'Aderência',w:10,f:'pct'},{h:'Total expedido',w:10,f:'int'},{h:'Atrasadas',w:10,f:'int'},{h:'Antecipadas da semana seguinte',w:12,f:'int'},{h:'Pedidos extras',w:11,f:'int'},{h:'On time',w:9,f:'pct'},{h:'Peças separadas',w:12,f:'int'},{h:'SKUs',w:10,f:'int'},{h:'Linhas separadas',w:12,f:'int'},...(DATA.fr ? [{h:'FR · peças solicitadas',w:12,f:'int'},{h:'FR · peças atendidas',w:12,f:'int'},{h:'Fill Rate',w:9,f:'pct'}] : []),{h:'Obs.',w:9}],
+      rows:resumo.map((r, k) => { const n = k + 2; r[6] = {f:`IFERROR(F${n}/E${n},"")`, v:r[6] ?? '', s:'pct'}; if (DATA.fr) r[17] = {f:`IFERROR(Q${n}/P${n},"")`, v:r[17] ?? '', s:'pct'}; return r; })}
   ]);
   const a = W[0], b = W[W.length - 1];
   await saveFile(`KPIs_semanais_WK${a.wk}${W.length > 1 ? '_a_WK' + b.wk : ''}.xlsx`, blob);
@@ -1548,10 +1554,14 @@ $('otdGo').onclick = async () => {
     const cards = [['Aderência ao plano', pct == null ? '—' : pct + '%', plan ? `${okA} de ${plan} lojas do plano atendidas${antP ? `\nincluindo ${antP} antecipadas` : ''}` : 'sem plano no período', pct == null ? INK2 : pct >= 95 ? '1F8A4C' : pct >= 80 ? 'B7791F' : 'C0352C'],
       ['Pedidos atrasados', String(sum('atras')), 'saíram depois do dia previsto', INK], ['Pedidos antecipados', String(antNx), antNx ? `lojas da semana seguinte já faturadas\n${[...antDays].sort().map(x => WDN[wdOf(x)] + ' ' + dm(x)).join(', ')}` : 'nenhuma loja do período seguinte já faturada', INK],
       ['Total de pedidos realizados', String(sum('tot')), 'lojas faturadas no período', INK]];
-    const cw = (12.33 - .2 * 3) / 4;
+    // Fill Rate do período (mesma regra do Outbound Performance): todas as datas de atividade do período
+    const frDates = []; if (contig) for (let x = a; x <= b; x = addDays(x, 1)) frDates.push(x); else sel.forEach(i => frDates.push(DAYS[i].d));
+    const FR = DATA.fr ? frSum(frDates) : null, frPct = v => (100 * v).toLocaleString('pt-BR', {minimumFractionDigits:2, maximumFractionDigits:2}) + '%';
+    if (DATA.fr) cards[3][0] = 'Total de pedidos'; cards.push(['Fill Rate', FR ? frPct(FR.r) : '—', FR ? `${FR.a.toLocaleString('pt-BR')} de ${FR.o.toLocaleString('pt-BR')} peças atendidas\n${FR.f.toLocaleString('pt-BR')} peças em falta` : 'sem dados de Fill Rate no período', FR ? (FR.r >= .99 ? '1F8A4C' : FR.r >= .97 ? 'B7791F' : 'C0352C') : INK2]);
+    const NC = cards.length, cw = (12.33 - .2 * (NC - 1)) / NC;
     cards.forEach(([k, v, h, col], j) => { const x = .5 + j * (cw + .2);
       s.addShape(pptx.ShapeType.roundRect, {x, y:1.12, w:cw, h:1.0, fill:{color:'FFFFFF'}, line:{color:'D9E1EA', width:1}, rectRadius:.06});
-      s.addText(k.toUpperCase(), {x:x + .18, y:1.2, w:cw - .36, h:.24, fontFace:FONT, fontSize:10, bold:true, color:INK2, charSpacing:1, margin:0, isTextBox:true});
+      s.addText(k.toUpperCase(), {x:x + .18, y:1.2, w:cw - .36, h:.24, fontFace:FONT, fontSize:NC > 4 ? 9 : 10, bold:true, color:INK2, charSpacing:NC > 4 ? .5 : 1, margin:0, fit:'shrink', isTextBox:true});
       s.addText(v, {x:x + .18, y:1.43, w:cw - .36, h:.45, fontFace:FONT, fontSize:26, bold:true, color:col, margin:0, isTextBox:true});
       const two = h.includes('\n'); s.addText(h, {x:x + .18, y:two ? 1.8 : 1.86, w:cw - .36, h:two ? .3 : .22, fontFace:FONT, fontSize:two ? 9 : 10, color:INK2, margin:0, valign:'top', isTextBox:true}); });
     s.addShape(pptx.ShapeType.roundRect, {x:.5, y:2.3, w:12.33, h:5.0, fill:{color:'FFFFFF'}, line:{color:'D9E1EA', width:1}, rectRadius:.06});
@@ -1559,6 +1569,31 @@ $('otdGo').onclick = async () => {
     s.addImage({data:c.toDataURL('image/png'), x:(13.333 - iw) / 2, y:2.4 + (bh - ih) / 2, w:iw, h:ih});
     const lar = lg.width / lg.height, lw2 = Math.min(12.0, .62 * lar), lh2 = lw2 / lar;
     s.addImage({data:lg.toDataURL('image/png'), x:(13.333 - lw2) / 2, y:6.62, w:lw2, h:lh2});
+    // slide de Fill Rate dia a dia
+    if (FR) {
+      const fd = frDates.map(d => ({d, x:frOf(d)})).filter(o => o.x);
+      const f = pptx.addSlide(); f.background = {color:'F4F6F9'};
+      f.addShape(pptx.ShapeType.rect, {x:0, y:0, w:13.333, h:.12, fill:{color:NAVY}, line:{color:NAVY}});
+      f.addShape(pptx.ShapeType.rect, {x:.4, y:.3, w:.06, h:.36, fill:{color:ACC}, line:{color:ACC}});
+      if (LG) { const lh = .3, lw = Math.min(2.4, lh * LG.w / LG.h); f.addImage({data:LG.src.replace(/^data:/, ''), x:12.93 - lw, y:.28, w:lw, h:lh}); }
+      f.addText('Fill Rate', {x:.55, y:.24, w:10.2, h:.45, fontFace:FONT, fontSize:20, bold:true, color:INK, isTextBox:true});
+      f.addText(`${per} · CD Outbound`, {x:.55, y:.64, w:10.2, h:.28, fontFace:FONT, fontSize:11, color:INK2, isTextBox:true});
+      const fc = [['Fill Rate do período', frPct(FR.r), 'peças atendidas ÷ peças solicitadas'], ['Peças solicitadas', FR.o.toLocaleString('pt-BR'), FR.n.toLocaleString('pt-BR') + ' linhas'], ['Peças atendidas', FR.a.toLocaleString('pt-BR'), 'solicitado − falta'], ['Peças em falta', FR.f.toLocaleString('pt-BR'), 'não separadas']];
+      const fw = (12.33 - .2 * 3) / 4;
+      fc.forEach(([k, v, h], j) => { const x = .5 + j * (fw + .2);
+        f.addShape(pptx.ShapeType.roundRect, {x, y:1.12, w:fw, h:1.0, fill:{color:'FFFFFF'}, line:{color:'D9E1EA', width:1}, rectRadius:.06});
+        f.addText(k.toUpperCase(), {x:x + .18, y:1.2, w:fw - .36, h:.24, fontFace:FONT, fontSize:10, bold:true, color:INK2, charSpacing:1, margin:0, isTextBox:true});
+        f.addText(v, {x:x + .18, y:1.43, w:fw - .36, h:.45, fontFace:FONT, fontSize:26, bold:true, color:j === 0 ? (FR.r >= .99 ? '1F8A4C' : FR.r >= .97 ? 'B7791F' : 'C0352C') : INK, margin:0, isTextBox:true});
+        f.addText(h, {x:x + .18, y:1.86, w:fw - .36, h:.22, fontFace:FONT, fontSize:10, color:INK2, margin:0, isTextBox:true}); });
+      f.addShape(pptx.ShapeType.roundRect, {x:.5, y:2.3, w:12.33, h:4.55, fill:{color:'FFFFFF'}, line:{color:'D9E1EA', width:1}, rectRadius:.06});
+      f.addText('FILL RATE DIA A DIA', {x:.75, y:2.42, w:8, h:.26, fontFace:FONT, fontSize:10, bold:true, color:INK2, charSpacing:1, margin:0, isTextBox:true});
+      const lo = Math.max(0, Math.floor(Math.min(...fd.map(o => o.x.a / o.x.o)) * 100 / 5) * 5 - 5) / 100;
+      f.addChart(pptx.ChartType.bar, [{name:'Fill Rate', labels:fd.map(o => WDN[wdOf(o.d)] + ' ' + dm(o.d)), values:fd.map(o => o.x.a / o.x.o)}], {x:.7, y:2.7, w:11.93, h:3.6, barDir:'col', chartColors:[ACC], barGapWidthPct:60,
+        valAxisMinVal:lo, valAxisMaxVal:1, valAxisLabelFormatCode:'0%', valAxisLabelColor:INK2, catAxisLabelColor:INK, valAxisLabelFontSize:9, catAxisLabelFontSize:10, valGridLine:{color:'E3E8EE', size:.5}, catGridLine:{style:'none'},
+        showValue:true, dataLabelPosition:'outEnd', dataLabelFormatCode:'0.00%', dataLabelFontSize:10, dataLabelColor:INK, showLegend:false, catAxisLabelFontFace:FONT, valAxisLabelFontFace:FONT, dataLabelFontFace:FONT});
+      f.addText(fd.map(o => `${WDN[wdOf(o.d)]} ${dm(o.d)}: ${o.x.f.toLocaleString('pt-BR')} em falta de ${o.x.o.toLocaleString('pt-BR')}`).join('  ·  '), {x:.75, y:6.3, w:11.8, h:.45, fontFace:FONT, fontSize:9, color:INK2, margin:0, valign:'top', isTextBox:true});
+      f.addText('Fill Rate = (Σ solicitado − Σ falta) ÷ Σ solicitado, por data de atividade, todas as lojas (aba FILL RATE) · sem os SKUs da aba FILL RATE OUT (Considerar FR? = N) · mesma regra do Outbound Performance', {x:.5, y:6.98, w:12.33, h:.3, fontFace:FONT, fontSize:9, color:'98A6B5', margin:0, isTextBox:true});
+    }
     const blob = await pptx.write({outputType:'blob'});
     await saveFile(`Acompanhamento_de_plano_e_OTD_${a}${sel.length > 1 ? '_a_' + b : ''}.pptx`, blob);
     $('otdMsg').textContent = `Pronto: ${sel.length} dia(s).`;
@@ -1981,7 +2016,7 @@ function cellAt(seg, ref, SST){
 /* Percorre uma aba em fluxo; chama onRow(get) para cada linha de dados, com get(nomeColuna) */
 async function scanSheet(file, e, SST, need, opt, onRow, onBytes){
   const r = (await entryStream(file, e, onBytes)).getReader();
-  let buf = '', cols = null;
+  let buf = '', cols = null, hdrTry = 0;
   const doRows = upto => {
     let p = 0;
     for (;;) {
@@ -1994,7 +2029,8 @@ async function scanSheet(file, e, SST, need, opt, onRow, onBytes){
       if (!cols) {
         cols = {}; const re = /<c r="([A-Z]+)\d+"([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g; let m;
         while ((m = re.exec(seg))) { const v = cellAt(seg, m[1] + rn, SST); if (v != null) cols[String(v).trim().toLowerCase()] = m[1]; }
-        const miss = need.filter(k => !cols[k]); if (miss.length) throw new Error('Colunas não encontradas: ' + miss.join(', '));
+        const miss = need.filter(k => !cols[k]);
+        if (miss.length) { if (need.length && ++hdrTry < 5) { cols = null; p = b + 6; continue; } throw new Error('Colunas não encontradas: ' + miss.join(', ')); } // cabeçalho pode estar até a 5ª linha
       } else onRow(k => cols[k] ? cellAt(seg, cols[k] + rn, SST) : null, cols);
       p = b + 6;
     }
@@ -2280,9 +2316,27 @@ async function importWorkbook(file, progress){
       const pt = g('otd_part'); if (pt != null && pt !== '') a[3].add(String(pt).trim());
     }, b => { done += b; const p = 8 + Math.round(90 * done / total); if (p !== lastP) { lastP = p; progress('Lendo Operação CD…', p); } });
   }
+  // Fill Rate (mesma regra do Outbound Performance): por data de atividade, (Σ solicitado − Σ falta) ÷ Σ solicitado,
+  // falta = máx(solicitado − separado, 0) por linha; SKUs da aba FILL RATE OUT com "Considerar FR? = N" ficam fora entre a inclusão e a exclusão
+  const shFR = sheets['fill rate'], shFO = sheets['fill rate out']; let fr = null, frOut = 0;
+  if (shFR) {
+    const OUT = new Map();
+    if (shFO) await scanSheet(file, shFO, SST, ['loc_part'], [], g => { const k = String(g('loc_part') ?? '').trim(); if (!k) return;
+      const cf = String(g('considerar fr?') ?? '').trim().toUpperCase(); if (cf !== 'N') return;
+      const di = g('inclusão') ?? g('inclusao'), de = g('exclusão') ?? g('exclusao');
+      (OUT.get(k) || OUT.set(k, []).get(k)).push([di != null && di !== '' ? toIso(di).slice(0,10) : '', de != null && de !== '' ? toIso(de).slice(0,10) : '']); frOut++; });
+    const isOut = (k, d) => { const a = OUT.get(k); return !!a && a.some(([i, e]) => (!i || i <= d) && (!e || d < e)); };
+    fr = {}; const tot = shFR.csize; let done = 0, lastP = 0;
+    await scanSheet(file, shFR, SST, ['activity_date','sku','ordered_qty','picked_qty'], [], g => {
+      const dv = g('activity_date'); if (dv == null || dv === '') return; const d = toIso(dv); if (!d) return; const D = d.slice(0,10);
+      const o = Number(g('ordered_qty')) || 0, pk = Number(g('picked_qty')) || 0, a = fr[D] ||= [0, 0, 0, 0];
+      if (isOut(String(g('sku') ?? '').trim(), D)) { a[3] += o; return; }
+      a[0] += o; a[1] += Math.max(o - pk, 0); a[2]++;
+    }, b => { done += b; const p = Math.round(100 * done / tot); if (p !== lastP) { lastP = p; progress('Lendo Fill Rate…', Math.min(98, p)); } });
+  }
   let inv = null;
   for (const [nm, sh] of Object.entries(sheets)) {
-    if (!sh || sh === shOH || sh === shOT || sh === shCR || (sh === shCS && !csIsInv)) continue;
+    if (!sh || sh === shOH || sh === shOT || sh === shCR || sh === shFR || sh === shFO || (sh === shCS && !csIsInv)) continue;
     const rows = [];
     try {
       progress('Lendo estoque (' + nm + ')…', 98);
@@ -2302,9 +2356,9 @@ async function importWorkbook(file, progress){
   const openOrd = oh.filter(r => r.st === 'I').length, openNoLines = oh.filter(r => r.st === 'I' && !agg[r.ord]).length;
   const hasQty = Object.values(agg).some(a => a[2] > 0);
   const L = res.lastShip;
-  return {...DATA, ...(newPlan ? {plan:newPlan} : {}), newPlan:!!newPlan, planStale:false, days:res.days, refIso, inv, lastShip:`${L.slice(8,10)}/${L.slice(5,7)}/${L.slice(0,4)} ${hm(L)}`,
+  return {...DATA, ...(newPlan ? {plan:newPlan} : {}), newPlan:!!newPlan, planStale:false, days:res.days, refIso, inv, fr, lastShip:`${L.slice(8,10)}/${L.slice(5,7)}/${L.slice(0,4)} ${hm(L)}`,
     src:{hasQty, hasCons:!!shCS && !csIsInv, hasInv:!!inv, consRows, cancelled, name:file.name, at:new Date().toLocaleString('pt-BR', {dateStyle:'short', timeStyle:'short'}), orders:oh.length, lines, hasOps:!!shOT,
-      opsMax:opsMax ? toIso(opsMax) : null, openOrd, openNoLines}};
+      opsMax:opsMax ? toIso(opsMax) : null, openOrd, openNoLines, hasFR:!!fr, frOut}};
 }
 
 /* ---------- importação: interface ---------- */
@@ -2325,6 +2379,7 @@ function renderSrc(){
   if (CRONO_SRC) parts.push(`<span class="pill" title="Cronograma importado em ${esc(CRONO_SRC.at || '')}">cronograma: ${esc(CRONO_SRC.name || 'importado')}</span>`);
   if (DATA.planStale) parts.push(`<span class="pill warnp">cronograma alterado: importe a base de novo para recalcular</span>`);
   if (s.hasCons) parts.push(`<span class="pill">consolidação: ${nf(s.consRows || 0)} registros</span>`);
+  if (DATA.fr) { const ks = Object.keys(DATA.fr).sort(); if (ks.length) parts.push(`<span class="pill" title="Abas FILL RATE e FILL RATE OUT (${s.frOut || 0} SKU(s) fora do Fill Rate)">fill rate: ${esc(dm(ks[0]))} a ${esc(dm(ks[ks.length-1]))}</span>`); }
   if (s.hasInv && DATA.inv) parts.push(`<span class="pill" title="Aba de estoque (cinv_*) usada na Consolidação">estoque: foto de ${esc(dmhm(DATA.inv.at || ''))}</span>`);
   if (s.cancelled) parts.push(`<span class="pill" title="Pedidos com oh_cancelled = Y: o sistema fecha com status S, mas não são expedições">${s.cancelled} pedidos cancelados ignorados</span>`);
   if (DATA !== BASE) parts.push(`<button type="button" id="bReset" title="Voltar aos dados que vieram com o painel">Restaurar base original</button>`);
