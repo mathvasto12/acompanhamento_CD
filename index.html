@@ -795,6 +795,8 @@ function rebuildDays(){ // aplica lojas desconsideradas e pedidos extras descons
   const hoje = localIso().slice(0,10);
   const drop = new Set(); DAYS.forEach((d, i) => { if (d.future && (d.d <= hoje || (!antecMap(i).size && !d.stores.some(s => s.st === 'proc')))) drop.add(i); });
   if (drop.size) { DAYS = DAYS.filter((_, i) => !drop.has(i)); CLS_DAYS = CLS_DAYS.filter((_, i) => !drop.has(i)); }
+  // mantém o dia escolhido pelo usuário (pela data, já que a lista de dias pode mudar)
+  if (typeof PIN_D !== 'undefined') { const k = PIN_D ? DAYS.findIndex(d => d.d === PIN_D) : -1; iDay = k >= 0 ? k : lastReal(); }
 }
 const localIso = () => { const n = new Date(); return new Date(n.getTime() - n.getTimezoneOffset() * 60000).toISOString().slice(0,19); };
 const lastReal = () => { for (let i = DAYS.length - 1; i >= 0; i--) if (!DAYS[i].future) return i; return DAYS.length - 1; };
@@ -849,6 +851,9 @@ const tShort = (iso, D) => !iso ? '—' : iso.slice(0,10) === D ? iso.slice(11,1
 const refOf = d => d.today || d.future ? (DATA.refIso || (d.d + 'T23:59:59')) : V2 ? (planDT(d.d, '08:59 D+1').slice(0,16) + ':59') : (d.d + 'T23:59:59');
 const WDL = {dom:'domingo', seg:'segunda',ter:'terça',qua:'quarta',qui:'quinta',sex:'sexta','sáb':'sábado'};
 let iDay = lastReal(), wave = 0;
+// dia escolhido pelo usuário: fica fixo (inclusive em tela cheia/TV e quando chegam dados novos); null = acompanha o dia atual
+let PIN_D = null;
+const pickDay = i => { if (i < 0 || i >= DAYS.length) return; iDay = i; PIN_D = i === lastReal() ? null : DAYS[i].d; render(); };
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -1009,9 +1014,9 @@ function initWaveChips(){
 function initControls(){
   const sel = $('day');
   fillDays();
-  sel.onchange = () => { iDay = +sel.value; render(); };
-  $('prev').onclick = () => { if (iDay > 0) { iDay--; render(); } };
-  $('next').onclick = () => { if (iDay < DAYS.length-1) { iDay++; render(); } };
+  sel.onchange = () => pickDay(+sel.value);
+  $('prev').onclick = () => pickDay(iDay - 1);
+  $('next').onclick = () => pickDay(iDay + 1);
   initWaveChips();
   document.addEventListener('keydown', e => {
     if (e.target.tagName === 'SELECT') return;
@@ -1167,7 +1172,7 @@ function barChart(el, col, rows, opt){
   s += '</svg>';
   s += `<div class="lg"><span><i class="sw" style="background:${col.c}"></i>Realizado</span><span><svg width="22" height="6"><line x1="0" x2="22" y1="3" y2="3" stroke="${T.goal}" stroke-width="2" stroke-dasharray="5 4" opacity=".55"/></svg>Meta (${metaText()})</span>${rows.some(r=>r.partial)?'<span>* dia em andamento</span>':''}</div>`;
   el.innerHTML = s;
-  el.querySelectorAll('rect[data-i]').forEach(rc => rc.onclick = () => { iDay = +rc.dataset.i; render(); });
+  el.querySelectorAll('rect[data-i]').forEach(rc => rc.onclick = () => pickDay(+rc.dataset.i));
 }
 function goalOf(d){ return d.stores.length || null; }
 const META_DIA = {1:36, 2:36, 3:36, 4:36, 5:32}; // seg–qui 36 · sex 32 (cronograma anterior)
@@ -1237,7 +1242,7 @@ function stackChart(el, rows, o = {}){
   s += '</svg>';
   el.innerHTML = s;
   if (o.static) return;
-  el.querySelectorAll('rect[data-i]').forEach(rc => rc.onclick = () => { iDay = +rc.dataset.i; render(); });
+  el.querySelectorAll('rect[data-i]').forEach(rc => rc.onclick = () => pickDay(+rc.dataset.i));
 }
 function renderCharts(){ const R = evoRows(); stackChart($('cStack'), REP.evoSel ? R.filter(r => REP.evoSel.has(r.i)) : R); }
 function renderChartsOld(){
@@ -2329,7 +2334,7 @@ function renderSrc(){
   const r = $('bReset'); if (r) r.onclick = () => { try { localStorage.removeItem(STORE_KEY); } catch(e) {} applyData(BASE); toast('Base original restaurada.'); };
 }
 function applyData(D){
-  DATA = D; rebuildDays(); iDay = lastReal(); fillDays(); render(); renderExcl(); renderXtra();
+  DATA = D; rebuildDays(); iDay = lastReal(); PIN_D = null; fillDays(); render(); renderExcl(); renderXtra();
 }
 function modal(on){ $('mImp').classList.toggle('on', on); }
 async function runImport(file){
@@ -2928,9 +2933,9 @@ function pubApply(P){
   if (P.schema !== SCHEMA) { if (TV_ONLY) toast('A base publicada é de outra versão do painel: publique de novo pelo computador.'); return false; }
   if (P.plan) { BASE.plan = P.plan; }
   if (TV_ONLY) { EXCL = new Set((P.excl || []).map(Number)); EXX = {all:!!(P.exx && P.exx.all), keys:new Set((P.exx && P.exx.keys) || [])}; }
-  const keep = iDay, n = DAYS.length, wasLast = iDay === lastReal();
+
   DATA = {...BASE, ...P.data, plan:BASE.plan, waves:BASE.waves}; PUB_AT = P.pub;
-  rebuildDays(); iDay = wasLast || keep >= DAYS.length ? lastReal() : keep; fillDays(); initWaveChips(); render(); renderExcl(); renderXtra();
+  rebuildDays(); { const k = PIN_D ? DAYS.findIndex(d => d.d === PIN_D) : -1; iDay = k >= 0 ? k : lastReal(); } fillDays(); initWaveChips(); render(); renderExcl(); renderXtra();
   return true;
 }
 async function pubFetch(){
@@ -2962,9 +2967,6 @@ if (GH) {
 }
 if (TV_ONLY) {
   document.body.classList.add('tvpage', 'tv'); tvClock(); setInterval(tvClock, 15000); render();
-  // a cada 10 min sem interação, volta para o dia mais recente
-  let idle = 0; addEventListener('keydown', () => idle = 0); addEventListener('pointerdown', () => idle = 0);
-  setInterval(() => { if (++idle >= 10 && iDay !== lastReal()) { iDay = lastReal(); render(); } }, 60000);
 }
 </script>
 </body>
