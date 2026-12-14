@@ -1699,6 +1699,78 @@ $('wrGo').onclick = async () => {
         {x:LX, y:6.36, w:12.43, h:.22, fontFace:FONT, fontSize:8.5, color:INK2, margin:0, isTextBox:true});
       s.addText([{text:'Key takeaway: ', options:{bold:true, color:ORANGE}}, {text:kt, options:{color:'262626'}}], {x:LX, y:6.72, w:9.85, h:.55, fontFace:FONT, fontSize:11.5, valign:'top', margin:0, isTextBox:true});
       if (LG) { const lh = .34, lw = Math.min(2.4, lh * LG.w / LG.h); s.addImage({data:LG.src.replace(/^data:/, ''), x:12.88 - lw, y:6.78, w:lw, h:lh}); }
+
+      // ---- slides de detalhe no mesmo design: A.1 Acompanhamento de plano · A.2 Produção e Fill Rate ----
+      const head = (t, title) => {
+        t.addShape(pptx.ShapeType.rect, {x:0, y:0, w:13.333, h:1.02, fill:{color:'000000'}, line:{color:'000000'}});
+        t.addShape(pptx.ShapeType.rect, {x:0, y:1.02, w:13.333, h:.07, fill:{color:ORANGE}, line:{color:ORANGE}});
+        t.addText('WEEKLY REVIEW', {x:.95, y:.2, w:8, h:.25, fontFace:FONT, fontSize:10.5, bold:true, color:'B8C2CC', charSpacing:4, margin:0, isTextBox:true});
+        t.addText(`${title} · ${per}`, {x:.95, y:.46, w:11.9, h:.5, fontFace:FONT, fontSize:26, bold:true, color:'FFFFFF', margin:0, isTextBox:true});
+      };
+      const foot = (t, fonte, ktx) => {
+        t.addText(fonte, {x:LX, y:6.36, w:12.43, h:.22, fontFace:FONT, fontSize:8.5, color:INK2, margin:0, isTextBox:true});
+        t.addText([{text:'Key takeaway: ', options:{bold:true, color:ORANGE}}, {text:ktx, options:{color:'262626'}}], {x:LX, y:6.72, w:9.85, h:.55, fontFace:FONT, fontSize:11.5, valign:'top', margin:0, isTextBox:true});
+        if (LG) { const lh = .34, lw = Math.min(2.4, lh * LG.w / LG.h); t.addImage({data:LG.src.replace(/^data:/, ''), x:12.88 - lw, y:6.78, w:lw, h:lh}); }
+      };
+      const cardOn = t => (x, y, w, h, k, v, sub, col) => {
+        t.addShape(pptx.ShapeType.roundRect, {x, y, w, h, fill:{color:CARD}, line:{color:CARD}, rectRadius:.05});
+        t.addText(k, {x:x + .13, y:y + .07, w:w - .2, h:.22, fontFace:FONT, fontSize:10.5, color:'404040', margin:0, isTextBox:true});
+        t.addText(v, {x:x + .13, y:y + .27, w:w - .2, h:.34, fontFace:FONT, fontSize:19, bold:true, color:col || INK, margin:0, isTextBox:true});
+        if (sub) t.addText(sub, {x:x + .13, y:y + .6, w:w - .2, h:.2, fontFace:FONT, fontSize:8.5, color:INK2, margin:0, isTextBox:true});
+      };
+      const fonteBase = `Fonte: Acompanhamento de Pedido · ${per} (${dm(w.ws)}–${dm(addDays(w.ws, 6))}) · última expedição ${DATA.lastShip}${EXCL.size ? ` · ${EXCL.size} loja(s) desconsiderada(s)` : ''}${xo ? ` · ${xo} pedido(s) extra(s) desconsiderado(s)` : ''}${idx.some(i => DAYS[i].today) ? ' · * dia em andamento' : ''}`;
+      const FW = 12.43, c4 = (FW - .45) / 4;
+      // A.1 · Acompanhamento de plano
+      const s1 = pptx.addSlide(); s1.background = {color:'FFFFFF'}; head(s1, 'A.1 · Acompanhamento de plano'); const k1 = cardOn(s1);
+      const antDays = new Set(); rows.forEach(r => foraClass(r.i).forEach(v => { if (v.k === 'antec' && v.n && v.n > wkEnd) antDays.add(v.n); }));
+      [['Aderência ao plano', pct == null ? '—' : pc1(pct) + '%', plan ? `${okA} de ${plan} lojas do plano atendidas · ${antP} antecipadas` : 'sem plano no período', pct == null ? INK : pct >= 95 ? '1F8A4C' : RED],
+       ['Pedidos atrasados', String(sum('atras')), 'saíram depois do dia previsto', sum('atras') ? RED : INK],
+       ['Pedidos antecipados', String(antNx), antNx ? `semana seguinte, já faturadas: ${[...antDays].sort().map(x => WDN[wdOf(x)] + ' ' + dm(x)).join(', ')}` : 'nenhuma loja da semana seguinte faturada', INK],
+       ['Total de pedidos realizados', String(tot), `lojas faturadas no período · ${avgT}/dia`, INK]].forEach(([k, v, sb, col], n) => k1(LX + n * (c4 + .15), 1.3, c4, .86, k, v, sb, col));
+      if (rows.length) {
+        const shot = async o => { holder.innerHTML = '<div class="chart"></div>'; stackChart(holder.firstChild, o.legendOnly ? [] : rows, {big:true, static:true, legendRows:rows, ...o}); await new Promise(r => setTimeout(r, 30)); return h2c(holder, {scale:2, backgroundColor:'#ffffff', windowWidth:1300}); };
+        holder.style.width = '1300px'; const lg = await shot({legendOnly:true, W:1200});
+        const lar = lg.width / lg.height; let lw = FW, lh = lw / lar; if (lh > .5) { lh = .5; lw = lh * lar; }
+        const by = 2.32, bh = 6.25 - by - lh - .05;
+        const c = await shot({noLegend:true, W:Math.round(380 * FW / bh), h:380});
+        const ar = c.width / c.height; let iw = FW, ih = iw / ar; if (ih > bh) { ih = bh; iw = ih * ar; }
+        s1.addImage({data:c.toDataURL('image/png'), x:LX + (FW - iw) / 2, y:by, w:iw, h:ih});
+        s1.addImage({data:lg.toDataURL('image/png'), x:LX + (FW - lw) / 2, y:by + ih + .05, w:lw, h:lh});
+      }
+      foot(s1, fonteBase + '. Aderência = lojas do cronograma atendidas no dia ou antecipadas ÷ lojas planejadas.',
+        pct == null ? 'Sem plano no período.' : `${pc1(pct)}% de aderência ao plano (${okA} de ${plan} lojas planejadas atendidas, ${antP} delas antecipadas), ${sum('atras')} pedido(s) atrasado(s), ${antNx} loja(s) da semana seguinte já faturada(s) e ${tot} pedidos realizados no período.`);
+      // A.2 · Produção e Fill Rate
+      const s2 = pptx.addSlide(); s2.background = {color:'FFFFFF'}; head(s2, 'A.2 · Produção e Fill Rate'); const k2 = cardOn(s2);
+      const allW = wrWeeks(), pw = allW[allW.findIndex(x => x.key === w.key) - 1];
+      const prevQ = pw ? pw.idx.reduce((t, i) => t + prodOf(i).q, 0) : 0, dQ = prevQ ? 100 * (totQ / prevQ - 1) : null;
+      const FR = frSum(idx.map(i => DAYS[i].d)), FRp = pw ? frSum(pw.idx.map(i => DAYS[i].d)) : null;
+      const frMeta = w.p <= 2 ? .988 : w.p === 3 ? .99 : .995, pc2 = x => (100 * x).toFixed(2).replace('.', ',') + '%';
+      const frd = idx.map(i => ({d:DAYS[i], x:frOf(DAYS[i].d)})).filter(o => o.x);
+      [['Produção da semana (peças)', nf(totQ), `${opDays} dia(s) de operação${dQ == null ? '' : ` · ${dQ >= 0 ? '▲' : '▼'} ${pc1(Math.abs(dQ))}% vs WK${pw.wk}`}`, INK],
+       ['Média por dia', nf(avgQ), peak ? `pico: ${peak.d.wd} ${dm(peak.d.d)} · ${nf(peak.q)}` : '', INK],
+       ['Fill Rate', FR ? pc2(FR.r) : '—', FR ? `${nf(FR.a)} de ${nf(FR.o)} peças atendidas${FRp ? ` · ${FR.r >= FRp.r ? '▲' : '▼'} ${(100 * Math.abs(FR.r - FRp.r)).toFixed(1).replace('.', ',')} p.p. vs WK${pw.wk}` : ''}` : 'sem dados de Fill Rate', FR ? (FR.r >= frMeta ? '1F8A4C' : RED) : INK2],
+       ['Peças não atendidas', FR ? nf(FR.f) : '—', FR ? `de ${nf(FR.o)} peças solicitadas` : '', INK]].forEach(([k, v, sb, col], n) => k2(LX + n * (c4 + .15), 1.3, c4, .86, k, v, sb, col));
+      const hw = (FW - .3) / 2, RX2 = LX + hw + .3;
+      s2.addText('Produção dia a dia', {x:LX, y:2.32, w:hw, h:.26, fontFace:FONT, fontSize:13, bold:true, color:INK, margin:0, isTextBox:true});
+      s2.addText('peças separadas no dia (pedidos do plano e fora do plano)', {x:LX, y:2.58, w:hw, h:.2, fontFace:FONT, fontSize:9, color:INK2, margin:0, isTextBox:true});
+      if (prod.length) s2.addChart(pptx.ChartType.bar, [{name:'Produção total', labels:prod.map(x => `${x.d.wd} ${dm(x.d.d)}${x.d.today ? '*' : ''}`), values:prod.map(x => x.q)}],
+        {x:LX - .05, y:2.8, w:hw + .1, h:3.45, barDir:'col', barGapWidthPct:55, chartColors:['D9540B'], showValue:true, dataLabelPosition:'outEnd', dataLabelFormatCode:'[>=1000]#,##0.0,"k";#,##0',
+         dataLabelFontFace:FONT, dataLabelFontSize:11, dataLabelFontBold:true, dataLabelColor:INK, valAxisHidden:true, valGridLine:{style:'none'}, catGridLine:{style:'none'},
+         catAxisLabelFontSize:10, catAxisLabelColor:'404040', catAxisLabelFontFace:FONT, catAxisLineShow:true, catAxisLineColor:'BFBFBF', showLegend:false, valAxisMinVal:0});
+      s2.addText('Fill Rate dia a dia', {x:RX2, y:2.32, w:hw, h:.26, fontFace:FONT, fontSize:13, bold:true, color:INK, margin:0, isTextBox:true});
+      s2.addText('peças atendidas ÷ peças solicitadas, por data de atividade (sem SKUs do Fill Rate OUT)', {x:RX2, y:2.58, w:hw, h:.2, fontFace:FONT, fontSize:9, color:INK2, margin:0, isTextBox:true});
+      if (frd.length) {
+        const lo = Math.max(0, Math.floor(Math.min(frMeta, ...frd.map(o => o.x.a / o.x.o)) * 100 - 1) / 100), labs = frd.map(o => `${o.d.wd} ${dm(o.d.d)}${o.d.today ? '*' : ''}`);
+        s2.addChart([{type:pptx.ChartType.bar, data:[{name:'Fill Rate', labels:labs, values:frd.map(o => o.x.a / o.x.o)}], options:{chartColors:['1A8A8A'], barGapWidthPct:55, showValue:true, dataLabelPosition:'inEnd', dataLabelFormatCode:'0.0%', dataLabelColor:'FFFFFF'}},
+                     {type:pptx.ChartType.line, data:[{name:`Meta ${pc1(100 * frMeta)}%`, labels:labs, values:frd.map(() => frMeta)}], options:{chartColors:['595959'], lineSize:1.5, lineDash:'dash', lineDataSymbol:'none', showValue:false}}],
+          {x:RX2 - .05, y:2.8, w:hw + .1, h:3.45, valAxisMinVal:lo, valAxisMaxVal:1, valAxisHidden:true, valGridLine:{style:'none'}, catGridLine:{style:'none'},
+           dataLabelFontFace:FONT, dataLabelFontSize:11, dataLabelFontBold:true,
+           catAxisLabelFontSize:10, catAxisLabelColor:'404040', catAxisLabelFontFace:FONT, catAxisLineShow:true, catAxisLineColor:'BFBFBF',
+           showLegend:true, legendPos:'b', legendFontSize:9, legendFontFace:FONT, legendColor:'404040'});
+      } else s2.addText('Sem dados de Fill Rate na base (abas FILL RATE e FILL RATE OUT).', {x:RX2, y:4.2, w:hw, h:.4, fontFace:FONT, fontSize:12, color:INK2, align:'center', isTextBox:true});
+      foot(s2, fonteBase + ' · produção = peças separadas no dia · Fill Rate = (Σ solicitado − Σ falta) ÷ Σ solicitado, por data de atividade, sem os SKUs da lista Fill Rate OUT (mesma regra do Outbound Performance)',
+        `${nf(avgQ)} peças separadas por dia de operação (${opDays} dia${opDays > 1 ? 's' : ''}), com pico de ${peak ? nf(peak.q) + ' em ' + peak.d.wd + ' ' + dm(peak.d.d) : '—'}` +
+        (FR ? `; Fill Rate de ${pc2(FR.r)} (${nf(FR.a)} de ${nf(FR.o)} peças atendidas, ${nf(FR.f)} em falta), ${FR.r >= frMeta ? 'dentro' : 'abaixo'} da meta de ${pc1(100 * frMeta)}%${FRp ? `, ${FR.r >= FRp.r ? '▲' : '▼'} ${(100 * Math.abs(FR.r - FRp.r)).toFixed(1).replace('.', ',')} p.p. vs WK${pw.wk}` : ''}.` : '.'));
     }
     const blob = await pptx.write({outputType:'blob'});
     const a = W[0], z = W[W.length - 1];
