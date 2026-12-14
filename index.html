@@ -1615,6 +1615,14 @@ function prodOf(i){ const d = DAYS[i], q = prodDay(i), E = d.stores.filter(x => 
   if (sp && q < sp * .1) return {q:sp, sk:E.reduce((t, x) => t + (x.sk || 0), 0), ln:E.reduce((t, x) => t + (Number(x.ld) || 0), 0), ship:true};
   return {q, sk:d.pds || 0, ln:d.pdl || 0, ship:false}; }
 let wrSel = new Set();
+// Weekly review: o resumo antigo (slide 1) saiu; ficam Indicadores, A.1 e A.2
+const WR_SUMMARY = false;
+// semanas/períodos fechados antes da base atual (bases anteriores e Controle de KPIs): {plan, okA, frO, frF, prod}
+const WR_HIST = {
+  '2027-P2':{plan:316, okA:263, frO:906902, frF:6132, prod:910520},
+  '2027-P3':{plan:704, okA:436, frO:1871049, frF:12969, prod:2100523},
+  '2027-13':{plan:176, okA:68, frO:723918, frF:5540, prod:772835},
+  '2027-14':{plan:171, okA:171, frO:641457, frF:4487, prod:742407}};
 const wrWeeks = () => kpiWeeks();
 const wrLast = () => { const W = wrWeeks().filter(w => w.idx.some(i => DAYS[i].stores.length)); return new Set(W.length ? [W[W.length - 1].key] : []); };
 function wrPaint(){
@@ -1638,7 +1646,7 @@ $('wrGo').onclick = async () => {
     document.body.appendChild(holder);
     const pptx = new P(); pptx.layout = 'LAYOUT_WIDE'; pptx.title = 'Outbound – Produção e Atendimento vs Plano';
     const FONT = 'Calibri', INK = '1A1A1A', INK2 = '595959', ORANGE = 'F47B20', TEAL = '1A8A8A', GRID = 'D9D9D9';
-    const LG = lightLogo(), R = evoRows(), xo = extraOff();
+    const LG = lightLogo(), R = evoRows(), xo = extraOff(), scratch = new P();
     for (const w of W) {
       const idx = w.idx.slice().sort((a, b) => a - b), rows = R.filter(r => idx.includes(r.i));
       // dia sem separação registrada mas com lojas expedidas (ex.: domingo): usa as peças das lojas expedidas no dia, como no cartão "Total do dia"
@@ -1650,7 +1658,7 @@ $('wrGo').onclick = async () => {
       const shipDays = rows.filter(r => r.tot).length, avgT = shipDays ? Math.round(tot / shipDays) : 0, pct = plan ? 100 * okA / plan : null;
       const a = DAYS[idx[0]].d, b = DAYS[idx[idx.length - 1]].d, pdays = rows.filter(r => r.plan).map(r => DAYS[r.i].wd);
       const per = 'P' + String(w.p).padStart(2,'0') + ' · WK' + w.wk;
-      const s = pptx.addSlide(); s.background = {color:'FFFFFF'};
+      const s = (WR_SUMMARY ? pptx : scratch).addSlide(); s.background = {color:'FFFFFF'}; // resumo antigo (fora do Weekly review)
       const RED = 'D32F2F', CARD = 'F2F2F2', pc1 = x => String(x.toFixed(1)).replace('.', ',');
       const fd = prod.length ? prod[0].d.d : a, ld = prod.length ? prod[prod.length - 1].d.d : b, totQ = prod.reduce((t, x) => t + x.q, 0);
       const peak = prod.reduce((m, x) => !m || x.q > m.q ? x : m, null);
@@ -1720,8 +1728,47 @@ $('wrGo').onclick = async () => {
       };
       const fonteBase = `Fonte: Acompanhamento de Pedido · ${per} (${dm(w.ws)}–${dm(addDays(w.ws, 6))}) · última expedição ${DATA.lastShip}${EXCL.size ? ` · ${EXCL.size} loja(s) desconsiderada(s)` : ''}${xo ? ` · ${xo} pedido(s) extra(s) desconsiderado(s)` : ''}${idx.some(i => DAYS[i].today) ? ' · * dia em andamento' : ''}`;
       const FW = 12.43, c4 = (FW - .45) / 4;
+      // Indicadores de performance (mesmo formato do Painel Geral): períodos e semanas do período fiscal
+      { const s0 = pptx.addSlide(); s0.background = {color:'FFFFFF'}; head(s0, 'Outbound – Indicadores de performance');
+        const P0 = Math.max(1, w.p - 3), PS = [P0, P0 + 1, P0 + 2, P0 + 3], WKS = [1,2,3,4].map(k => (w.p - 1) * 4 + k);
+        const live = wk => { const x = wrWeeks().find(z => z.fy === w.fy && z.wk === wk); if (!x) return null; const ix = x.idx;
+          let plan = 0, okA = 0; ix.forEach(i => { const v = kpiDay(i); plan += v.plan || 0; okA += v.okA || 0; });
+          const fr = frSum(ix.map(i => DAYS[i].d)); return {plan, okA, frO:fr ? fr.o : 0, frF:fr ? fr.f : 0, prod:ix.reduce((t, i) => t + prodOf(i).q, 0), part:ix.some(i => DAYS[i].today)}; };
+        const wkVal = wk => wk > w.wk ? null : WR_HIST[w.fy + '-' + wk] || live(wk);
+        const add = (A, B) => B ? {plan:A.plan + B.plan, okA:A.okA + B.okA, frO:A.frO + B.frO, frF:A.frF + B.frF, prod:A.prod + B.prod, part:A.part || B.part} : A;
+        const perVal = p => { if (p === w.p) { const v = WKS.map(wkVal).filter(Boolean); return v.length ? v.reduce(add, {plan:0, okA:0, frO:0, frF:0, prod:0, part:false}) : null; }
+          if (WR_HIST[w.fy + '-P' + p]) return WR_HIST[w.fy + '-P' + p];
+          const v = [1,2,3,4].map(k => (p - 1) * 4 + k).map(wk => WR_HIST[w.fy + '-' + wk] || live(wk)).filter(Boolean); return v.length ? v.reduce(add, {plan:0, okA:0, frO:0, frF:0, prod:0, part:false}) : null; };
+        const metaFR = p => p <= 2 ? .988 : p === 3 ? .99 : .995, META_AD = .95, GRN = '1E8A3C', RD = 'C00000';
+        const fr = v => v && v.frO ? (v.frO - v.frF) / v.frO : null, ad = v => v && v.plan ? v.okA / v.plan : null;
+        const p2 = x => (100 * x).toFixed(2).replace('.', ',') + '%', p1 = x => (100 * x).toFixed(1).replace('.', ',') + '%';
+        const PV = PS.map(perVal), WV = WKS.map(wkVal), cur = perVal(w.p);
+        const cellP = (txt, col, o = {}) => ({text:txt, options:{color:col || INK, bold:true, align:'center', valign:'middle', fontSize:o.fs || 12, ...o}});
+        const ast = v => v && v.part ? '*' : '';
+        const row = (k, cluster, meta, tgt, f, fmt, ok, metaOf) => [
+          ...(k === 0 ? [{text:'Outbound', options:{rowspan:3, bold:true, align:'center', valign:'middle', fontSize:13, fill:{color:'D9D9D9'}}}] : []),
+          {text:cluster, options:{align:'center', valign:'middle', fontSize:11}}, {text:meta, options:{valign:'middle', fontSize:11}}, {text:tgt, options:{bold:true, align:'center', valign:'middle', fontSize:12}},
+          (() => { const x = f(cur), m = metaOf ? metaOf(w.p) : null; return m == null || x == null ? cellP('–') : cellP(p1(x / m), x >= m ? GRN : RD); })(),
+          ...PV.map((v, j) => { const x = f(v), m = metaOf ? metaOf(PS[j]) : null; return x == null ? cellP('–') : cellP(fmt(x) + ast(v), m == null ? INK : ok(x, m) ? GRN : RD, {fs:String(fmt(x)).length > 8 ? 10 : 12}); }),
+          ...WV.map(v => { const x = f(v), m = metaOf ? metaOf(w.p) : null; return x == null ? cellP('') : cellP(fmt(x) + ast(v), m == null ? INK : ok(x, m) ? GRN : RD, {fs:String(fmt(x)).length > 8 ? 10 : 12}); })];
+        const hdr = ['Área','Cluster','Meta','Target','% Ating.', ...PS.map(p => 'PD' + String(p).padStart(2,'0')), 'Week 1','Week 2','Week 3','Week 4']
+          .map(h => ({text:h, options:{bold:true, color:'FFFFFF', fill:{color:'111111'}, align:'center', valign:'middle', fontSize:10.5}}));
+        const body = [row(0, 'Perf. operacional', `Fill Rate (peças atendidas ÷ solicitadas) ≥ ${p1(metaFR(w.p)).replace(',0%', '%')}`, '≥ ' + p1(metaFR(w.p)).replace(',0%', '%'), fr, p2, (x, m) => x >= m, metaFR),
+          row(1, 'Perf. operacional', 'Aderência ao plano de lojas ≥ 95%', '≥ 95%', ad, p1, (x, m) => x >= m, () => META_AD),
+          row(2, 'Produtividade', 'Produção total (peças separadas)', '–', v => v && v.prod ? v.prod : null, nf, () => true, null)];
+        body.forEach((r, k) => r.forEach(c => { c.options.fill ||= {color:k % 2 ? 'F2F2F2' : 'D9D9D9'}; c.options.color ||= INK; }));
+        s0.addTable([hdr, ...body], {x:LX, y:1.35, w:FW, colW:[1.0, 1.05, 2.15, .85, .8, .8, .8, .85, .85, .8, .8, .8, .88], rowH:[.45, .78, .78, .78], fontFace:FONT, border:{type:'solid', pt:1, color:'FFFFFF'}, margin:.04});
+        const wkTxt = WKS.map((k, j) => `Week ${j + 1} = WK${k}`).join(' · ');
+        const notes = [wkTxt + (WV.some(v => v && v.part) ? ' · * semana/período em andamento (parcial)' : '') + '. PD = período fiscal (PD atual = semanas até a WK' + w.wk + ').',
+          `Fill Rate = (Σ solicitado − Σ falta) ÷ Σ solicitado, por data de atividade, sem os SKUs da lista Fill Rate OUT (regra do Outbound Performance). Meta por período: P02 98,8% · P03 99,0% · P04 em diante 99,5%; cor de cada coluna pela meta do período.`,
+          'Aderência = lojas do cronograma atendidas (no dia ou antecipadas) ÷ lojas planejadas. Produção = total de peças separadas (pedidos do plano e fora do plano), sem meta. % Ating. = período atual ÷ target.',
+          'Semanas e períodos já fechados antes da base atual (PD02, PD03, WK13, WK14) usam os valores fechados das bases anteriores; PD02 começa em 13/10 (PD02/PD03: aderência = dia correto ÷ planejadas) e PD03 vai até 20/11.'];
+        s0.addText(notes.map((t, k) => ({text:t, options:{breakLine:k < notes.length - 1, paraSpaceAfter:4}})), {x:LX, y:4.45, w:FW, h:1.5, fontFace:FONT, fontSize:10, color:INK2, valign:'top', margin:0, isTextBox:true});
+        const wv = wkVal(w.wk);
+        foot(s0, fonteBase + '.', `WK${w.wk}: Fill Rate ${fr(wv) == null ? '—' : p2(fr(wv))} (meta ${p1(metaFR(w.p))}), aderência ao plano ${ad(wv) == null ? '—' : p1(ad(wv))} e ${nf(wv ? wv.prod : 0)} peças produzidas. P${String(w.p).padStart(2,'0')} até a WK${w.wk}: Fill Rate ${fr(cur) == null ? '—' : p2(fr(cur))}, aderência ${ad(cur) == null ? '—' : p1(ad(cur))} e ${nf(cur ? cur.prod : 0)} peças.`);
+      }
       // A.1 · Acompanhamento de plano
-      const s1 = pptx.addSlide(); s1.background = {color:'FFFFFF'}; head(s1, 'A.1 · Acompanhamento de plano'); const k1 = cardOn(s1);
+      const s1 = pptx.addSlide(); s1.background = {color:'FFFFFF'}; head(s1, 'Outbound – Acompanhamento de plano'); const k1 = cardOn(s1);
       const antDays = new Set(); rows.forEach(r => foraClass(r.i).forEach(v => { if (v.k === 'antec' && v.n && v.n > wkEnd) antDays.add(v.n); }));
       [['Aderência ao plano', pct == null ? '—' : pc1(pct) + '%', plan ? `${okA} de ${plan} lojas do plano atendidas · ${antP} antecipadas` : 'sem plano no período', pct == null ? INK : pct >= 95 ? '1F8A4C' : RED],
        ['Pedidos atrasados', String(sum('atras')), 'saíram depois do dia previsto', sum('atras') ? RED : INK],
@@ -1740,7 +1787,7 @@ $('wrGo').onclick = async () => {
       foot(s1, fonteBase + '. Aderência = lojas do cronograma atendidas no dia ou antecipadas ÷ lojas planejadas.',
         pct == null ? 'Sem plano no período.' : `${pc1(pct)}% de aderência ao plano (${okA} de ${plan} lojas planejadas atendidas, ${antP} delas antecipadas), ${sum('atras')} pedido(s) atrasado(s), ${antNx} loja(s) da semana seguinte já faturada(s) e ${tot} pedidos realizados no período.`);
       // A.2 · Produção e Fill Rate
-      const s2 = pptx.addSlide(); s2.background = {color:'FFFFFF'}; head(s2, 'A.2 · Produção e Fill Rate'); const k2 = cardOn(s2);
+      const s2 = pptx.addSlide(); s2.background = {color:'FFFFFF'}; head(s2, 'Outbound – Produção e Fill Rate'); const k2 = cardOn(s2);
       const allW = wrWeeks(), pw = allW[allW.findIndex(x => x.key === w.key) - 1];
       const prevQ = pw ? pw.idx.reduce((t, i) => t + prodOf(i).q, 0) : 0, dQ = prevQ ? 100 * (totQ / prevQ - 1) : null;
       const FR = frSum(idx.map(i => DAYS[i].d)), FRp = pw ? frSum(pw.idx.map(i => DAYS[i].d)) : null;
