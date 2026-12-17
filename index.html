@@ -967,6 +967,7 @@ function classifyFora(days, i){
   const out = new Map();
   D.fora.forEach(s => {
     const ws = pw.get(s.c); if (!ws) { out.set(s.c, {k:'crono'}); return; }
+    if (s.xk === 'extra') { out.set(s.c, {k:'extra'}); return; }
     let r = {k:'antec'};
     if (s.pd && s.pd < D.d) { out.set(s.c, {k:'atras', p:s.pd}); return; }
     if (s.pd) { r = {k:'antec', p:s.pp, n:s.pd, nd:Math.round((Date.parse(s.pd) - Date.parse(D.d)) / 864e5)}; }
@@ -985,7 +986,7 @@ function classifyFora(days, i){
     // ...e se a loja receber depois outro pedido do mesmo ciclo (criado depois deste, até o dia do plano), este foi um pedido pontual
     if (r.k === 'antec' && s.sdx && r.n) {
       const lim = addDays(r.n, 2), fim = r.n + 'T23:59:59';
-      const later = days.some(x => x.d > D.d && x.d <= lim && (x.d === r.n ? x.stores : []).concat(x.fora.filter(o => !o.pd || o.pd === r.n)).some(o => o.c === s.c && (o.st === undefined || o.st === 'exp') && o.sdx && o.sdx > s.sdx && o.sdx <= fim));
+      const later = days.some(x => x.d > D.d && x.d <= lim && (x.d === r.n ? x.stores : []).concat(x.fora.filter(o => !o.pd || o.pd === r.n)).some(o => o.c === s.c && o.xk !== 'extra' && (o.st === undefined || o.st === 'exp') && o.sdx && o.sdx > s.sdx && o.sdx <= fim));
       if (later) r.k = 'extra';
     }
     out.set(s.c, r);
@@ -2227,10 +2228,17 @@ function computeDays(oh, agg, PLAN, refDay, CX){
     const endD = D + 'T23:59:59', startW = addDays(D, -7) + 'T23:59:59';
     const sd = byDay[D] || {}; const P = planOf(D); const pc = new Set(P.map(p => p.c)); const curve = {};
     const maxT = rs => rs.reduce((m, r) => r.ship > m ? r.ship : m, '');
-    const wdD = wdOf(D), other = {};
+    const wdD = wdOf(D), other = {}, xtra = new Set();
     const stores = P.map(p => {
       if (sd[p.c] && multi(p.c)) { const o = sd[p.c].filter(r => { const w = ownW(r); return w != null && w !== wdD; }); if (o.length) other[p.c] = o; }
-      const own = sd[p.c] ? sd[p.c].filter(r => !(other[p.c] || []).includes(r)) : [];
+      let own = sd[p.c] ? sd[p.c].filter(r => !(other[p.c] || []).includes(r)) : [];
+      // loja já atendida por antecipação neste ciclo que recebe, no próprio dia do plano, um pedido criado nesse dia:
+      // o pedido novo é extra/complemento e não substitui a antecipação
+      if (own.length && own.every(r => r.sd && r.sd >= D + 'T00:00:00')) {
+        let pv = null; for (let k = 1; k <= 7; k++) { const x = addDays(D, -k); if (planOf(x).some(q => q.c === p.c)) { pv = x; break; } }
+        const ant = ships.some(r => r.c === p.c && r.ship.slice(0,10) < D && r.ship.slice(0,10) >= opBack(D, ANT_OPD) && (!pv || (r.sd && r.sd > pv + 'T23:59:59')) && (!multi(p.c) || ownW(r) == null || ownW(r) === wdD));
+        if (ant) { other[p.c] = (other[p.c] || []).concat(own); xtra.add(p.c); own = []; }
+      }
       const e = {c:p.c, n:p.n, o:p.o, s:p.s, l:p.l, r:p.r, tr:p.tr, dk:p.dk};
       const mine = ships.filter(r => r.c === p.c && r.ship <= endD).map(r => r.ship).sort();
       if (mine.length) e.lx = mine[mine.length - 1];
@@ -2277,6 +2285,7 @@ function computeDays(oh, agg, PLAN, refDay, CX){
       const pw = []; for (let w = 1; w <= 5; w++) (planAt(D, PLAN)[w-1] || []).forEach(p => { if (p.c === c) pw.push(`${WDN[w]} (onda ${p.o})`); });
       const t = maxT(rows);
       const e = {c, n:names[c] || '', t:hm(t), ts:t, pl:pw.join(', ') || 'fora do cronograma', ln:[...new Set(rows.map(r => r.lane).filter(Boolean))].sort().join(', ')};
+      if (xtra.has(c)) e.xk = 'extra'; // pedido criado no dia do plano para loja já antecipada
       let q = 0, pq = 0, nl = 0, nd = 0, has = false; const parts = new Set();
       rows.forEach(r => { const a = agg[r.ord]; if (!a) return; has = true; q += a[2] || 0; pq += a[6] || 0; nl += a[0]; nd += a[1]; if (a[3]) a[3].forEach(x => parts.add(x)); });
       if (has) { e.pc = q; e.pq = Math.round(pq); e.sk = parts.size; e.lns = nl; e.ld = nd; }
