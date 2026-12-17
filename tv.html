@@ -61,6 +61,9 @@ body{transition:background .2s,color .2s}
 *{box-sizing:border-box}
 body{margin:0;background:var(--page);color:var(--ink);font:13px/1.5 "DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
 h1,h2,h3{font-family:Manrope,"DM Sans",system-ui,sans-serif}
+.credit{position:sticky;top:0;z-index:900;background:#000;color:#d0d0d0;text-align:center;font:500 12px/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:6px 10px;letter-spacing:.2px;border-bottom:1px solid #1c1c1c}
+body.tv .credit{position:fixed;top:auto;bottom:0;left:0;right:0;border-bottom:0;border-top:1px solid #1c1c1c;padding:4px 10px;font-size:11px}
+@media print{.credit{display:none}}
 .brandbar{background:var(--navy);color:#fff;padding:0 24px;height:48px;display:flex;align-items:center;justify-content:space-between}
 .brandbar .brand{display:flex;gap:10px;align-items:center;font:800 13px Manrope,sans-serif;letter-spacing:2px;line-height:1.1}
 .brandbar .brand small{display:block;font-size:8.5px;letter-spacing:3px;color:var(--brand-mut);font-weight:700}
@@ -264,7 +267,7 @@ body.rep.ctb .ctin > .kpis, body.rep.ctb .ctgrid > .section:nth-child(-n+2){disp
 body.tv{overflow:hidden}
 body.tv .brandbar, body.tv header, body.tv .tabs, body.tv .controls, body.tv .srcbar, body.tv #srcFoot, body.tv .tv-hide, body.tv .notice.sat, body.tv #tabLojas{display:none!important}
 body.tv #tabPainel{display:block!important}
-body.tv .wrap{max-width:none;padding:14px 22px;height:100vh}
+body.tv .wrap{max-width:none;padding:14px 22px 34px;height:100vh}
 body.tv #board{display:flex;flex-direction:column;height:100%;gap:0}
 body.tv .tvbar{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:12px}
 .tvt{display:flex;gap:12px;align-items:center}
@@ -505,6 +508,7 @@ body.tv .section h2{font-size:clamp(14px,1.05vw,19px)}
 </style>
 </head>
 <body>
+<div class="credit">Website created by Pinto, Matheus.</div>
 <div class="brandbar"><div class="brand" id="brand"></div><div class="right"><div class="crumb">Operações › <b>Acompanhamento de Pedido</b></div><button type="button" class="theme" id="bAp" aria-label="Aparência: logo e cores"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Aparência</span></button><button type="button" class="theme" id="bTheme" aria-label="Alternar tema claro/escuro"></button></div></div>
 <div class="wrap">
   <header>
@@ -954,6 +958,8 @@ function foraClass(i){
   const m = classifyFora(CLS_DAYS, i), keep = new Set(DAYS[i].fora.map(f => f.c));
   return new Map([...m].filter(([c]) => keep.has(c)));
 }
+// janela da antecipação: até 6 dias de operação (sem domingo) antes do dia planejado — com o novo billing, pedidos saem até ~5 dias antes
+const ANT_OPD = 6;
 const opBack = (iso, n) => { let x = iso; while (n > 0) { x = addDays(x, -1); if (wdOf(x) !== 0) n--; } return x; };
 function classifyFora(days, i){
   const D = days[i], byD = new Map(days.map(x => [x.d, new Set(x.stores.filter(s => s.st === 'exp').map(s => s.c).concat(x.fora.map(s => s.c)))]));
@@ -967,13 +973,13 @@ function classifyFora(days, i){
     else for (let k = 1; k <= 6; k++) { const p = addDays(D.d, -k); if (!ws.has(wdOf(p))) continue;
       let got = false, unk = false;
       // atendida no ciclo de p: expedida no dia p ou antecipada nos dias de operação antes dele (antecipação constante)
-      for (let x = opBack(p, 4); x < D.d; x = addDays(x, 1)) { const set = byD.get(x); if (!set) { if (x >= p) unk = true; continue; } if (set.has(s.c)) got = true; }
+      for (let x = opBack(p, ANT_OPD); x < D.d; x = addDays(x, 1)) { const set = byD.get(x); if (!set) { if (x >= p) unk = true; continue; } if (set.has(s.c)) got = true; }
       r = got ? {k:'antec', p} : unk ? {k:'unk', p} : {k:'atras', p}; break; }
     if (r.k === 'antec' && !r.n) for (let k = 1; k <= 7; k++) { const x = addDays(D.d, k); if (ws.has(wdOf(x))) { r.n = x; r.nd = k; break; } }
     // Antecipada de verdade = pedido do próximo ciclo do plano (criado a partir de 3 dias antes do próximo dia planejado).
     // Loja já atendida que recebe pedido criado antes disso = pedido extra / complemento.
     // (antecipação constante: contam só dias de operação, sem domingo; até 4 dias antes do próximo dia planejado)
-    if (r.k === 'antec' && s.sdx && (!r.n || s.sdx < opBack(r.n, 4) + 'T00:00:00')) r.k = 'extra';
+    if (r.k === 'antec' && s.sdx && (!r.n || s.sdx < opBack(r.n, ANT_OPD) + 'T00:00:00')) r.k = 'extra';
     // pedido criado até o último dia do plano já atendido = sobra/complemento daquele ciclo
     if (r.k === 'antec' && s.sdx && r.p && s.sdx <= r.p + 'T23:59:59') r.k = 'extra';
     // ...e se a loja receber depois outro pedido do mesmo ciclo (criado depois deste, até o dia do plano), este foi um pedido pontual
@@ -2283,7 +2289,7 @@ function computeDays(oh, agg, PLAN, refDay, CX){
         for (let k = 1; k <= 7; k++) { const x = addDays(D, -k); if (wdOf(x) === w) { prev = x; break; } }
         for (let k = 1; k <= 7; k++) { const x = addDays(D, k); if (wdOf(x) === w) { nxt = x; break; } }
         // o dia anterior desse plano já foi atendido (no dia ou antecipado nos dias de operação antes dele)?
-        const served = prev && (ships.some(r => r.c === c && ownW(r) === w && r.ship.slice(0,10) >= opBack(prev, 4) && r.ship.slice(0,10) < D && (!r.sd || r.sd > addDays(prev, -8))) || (EXPD[prev] && EXPD[prev].has(c)));
+        const served = prev && (ships.some(r => r.c === c && ownW(r) === w && r.ship.slice(0,10) >= opBack(prev, ANT_OPD) && r.ship.slice(0,10) < D && (!r.sd || r.sd > addDays(prev, -8))) || (EXPD[prev] && EXPD[prev].has(c)));
         e.pd = served ? nxt : prev; e.pp = prev;
       }
       return e;
