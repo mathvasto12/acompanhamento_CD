@@ -964,6 +964,9 @@ const opBack = (iso, n) => { let x = iso; while (n > 0) { x = addDays(x, -1); if
 function classifyFora(days, i){
   const D = days[i], byD = new Map(days.map(x => [x.d, new Set(x.stores.filter(s => s.st === 'exp').map(s => s.c).concat(x.fora.map(s => s.c)))]));
   const pw = new Map(); for (let w = 0; w < 6; w++) [...(DATA.plan[w] || []), ...((PLAN_OLD || {})[w] || [])].forEach(p => { if (!pw.has(p.c)) pw.set(p.c, new Set()); pw.get(p.c).add(w + 1); });
+  // dia planejado da loja pelo cronograma vigente naquela data (o cronograma muda em PLAN_FROM)
+  const PS = new Map(), inPlan = (c, iso) => { const P = planAt(iso); let m = PS.get(P);
+    if (!m) { m = {}; for (let w = 0; w < 6; w++) m[w + 1] = new Set((P[w] || []).map(p => p.c)); PS.set(P, m); } const st = m[wdOf(iso)]; return !!st && st.has(c); };
   const out = new Map();
   D.fora.forEach(s => {
     const ws = pw.get(s.c); if (!ws) { out.set(s.c, {k:'crono'}); return; }
@@ -971,12 +974,12 @@ function classifyFora(days, i){
     let r = {k:'antec'};
     if (s.pd && s.pd < D.d) { out.set(s.c, {k:'atras', p:s.pd}); return; }
     if (s.pd) { r = {k:'antec', p:s.pp, n:s.pd, nd:Math.round((Date.parse(s.pd) - Date.parse(D.d)) / 864e5)}; }
-    else for (let k = 1; k <= 6; k++) { const p = addDays(D.d, -k); if (!ws.has(wdOf(p))) continue;
+    else for (let k = 1; k <= 6; k++) { const p = addDays(D.d, -k); if (!inPlan(s.c, p)) continue;
       let got = false, unk = false;
       // atendida no ciclo de p: expedida no dia p ou antecipada nos dias de operação antes dele (antecipação constante)
       for (let x = opBack(p, ANT_OPD); x < D.d; x = addDays(x, 1)) { const set = byD.get(x); if (!set) { if (x >= p) unk = true; continue; } if (set.has(s.c)) got = true; }
       r = got ? {k:'antec', p} : unk ? {k:'unk', p} : {k:'atras', p}; break; }
-    if (r.k === 'antec' && !r.n) for (let k = 1; k <= 7; k++) { const x = addDays(D.d, k); if (ws.has(wdOf(x))) { r.n = x; r.nd = k; break; } }
+    if (r.k === 'antec' && !r.n) for (let k = 1; k <= 7; k++) { const x = addDays(D.d, k); if (inPlan(s.c, x)) { r.n = x; r.nd = k; break; } }
     // Antecipada de verdade = pedido do próximo ciclo do plano (criado a partir de 3 dias antes do próximo dia planejado).
     // Loja já atendida que recebe pedido criado antes disso = pedido extra / complemento.
     // (antecipação constante: contam só dias de operação, sem domingo; até 4 dias antes do próximo dia planejado)
