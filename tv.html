@@ -2759,18 +2759,21 @@ function renderOps(d0){
   { // antecipação: lojas do plano do dia que já tinham saído antes
     const A = d.stores.filter(s => s.an && fw(s.o));
     if (A.length) { const q = A.reduce((t, s) => t + (s.pq || s.pc || 0), 0);
-      ex.push(['info', 'Antecipada', `${A.length} loja(s) do plano expedida(s) antes, em ${[...new Set(A.map(s => dm(s.an)))].join(', ')}${q ? ` · ${nf(Math.round(q))} peças separadas` : ''}`]); }
+      ex.push(['info', 'Antecipada', `${A.length} loja(s) do plano expedida(s) antes, em ${[...new Set(A.map(s => dm(s.an)))].join(', ')}${q ? ` · ${nf(Math.round(q))} peças, separadas e expedidas antes do dia (não entram na produção do dia)` : ''}`]); }
   }
   if (d.fora.length) { // lojas fora do plano do dia, por tipo
     const FC = foraClass(iDay), G = {};
     d.fora.forEach(f => { const v = FC.get(f.c) || {k:'unk'}; const g = G[v.k] ||= {n:0, q:0, nx:new Set()}; g.n++; g.q += f.pq || 0; if (v.n) g.nx.add(v.n); if (v.p && v.k === 'atras') g.nx.add(v.p); });
-    const pq = g => g.q ? ` · ${nf(Math.round(g.q))} peças` : '';
+    const pq = g => g.q ? ` · ${nf(Math.round(g.q))} peças expedidas` : '';
+    // separado no próprio dia (o que entra na Production Curve): parte do que foi expedido hoje pode ter sido separada em dias anteriores
+    const sepDia = a => (a || []).reduce((t, [k, q]) => k.slice(0,10) === d.d ? t + q : t, 0), antDia = sepDia(d.cva), xDia = sepDia(d.cvx);
     const dl = g => [...g.nx].sort().map(x => `${WDN[wdOf(x)]} ${dm(x)}`).join(', ');
-    if (G.antec) ex.push(['info', 'Fora', `${G.antec.n} loja(s) antecipada(s) do plano de ${dl(G.antec)}${pq(G.antec)} separadas`]);
+    if (G.antec) ex.push(['info', 'Fora', `${G.antec.n} loja(s) antecipada(s) do plano de ${dl(G.antec)}${pq(G.antec)} · ${nf(Math.round(antDia))} peças de antecipações separadas no dia`]);
     if (G.atras) ex.push(['info', 'Fora', `${G.atras.n} loja(s) atrasada(s) do plano de ${dl(G.atras)}${pq(G.atras)}`]);
     if (G.extra) ex.push(['info', 'Fora', `${G.extra.n} pedido(s) extra(s) de lojas já atendidas${pq(G.extra)}`]);
     if (G.crono) ex.push(['info', 'Fora', `${G.crono.n} loja(s) fora do cronograma${pq(G.crono)}`]);
     if (G.unk) ex.push(['info', 'Fora', `${G.unk.n} loja(s) expedida(s) fora do plano (sem dados para classificar)${pq(G.unk)}`]);
+    if (xDia > 0) ex.push(['info', 'Fora', `${nf(Math.round(xDia))} peças de outros pedidos fora do plano (extras, atrasados e demais) separadas no dia`]);
   }
   const rank = {bad:0, warn:1, info:2}; ex.sort((a, b) => rank[a[0]] - rank[b[0]]);
   REP.exc = sat ? [] : ex.slice();
@@ -2894,7 +2897,7 @@ function renderCurve(d, ref){
   g += `<div class="cv-lg"><span><svg width="22" height="6"><line x1="0" x2="22" y1="3" y2="3" stroke="${cR}" stroke-width="3"/></svg>Realizado no dia ${nf(Math.round(lastR))}${antQ || foraQ ? ` (plano do dia ${nf(Math.round(planQ))}${antQ ? ` + antecipadas p/ próximos dias ${nf(Math.round(antQ))}` : ''}${foraQ ? ` + outros fora do plano ${nf(Math.round(foraQ))}` : ''})` : ''}</span><span><svg width="22" height="6"><line x1="0" x2="22" y1="3" y2="3" stroke="${cM}" stroke-width="2" stroke-dasharray="6 4"/></svg>Meta ${nf(Math.round(metaNow))} de ${nf(totP)}</span>${carry ? `<span>${nf(Math.round(carry))} peças separadas entre 00h e 04h</span>` : ''}${(() => {
     const A = d.stores.filter(s => s.an && (!wave || s.o === wave)); if (!A.length) return '';
     const q = A.reduce((t, s) => t + (s.pq || s.pc || 0), 0), dias = [...new Set(A.map(s => dm(s.an)))].join(', ');
-    return `<span class="cv-an">↑ ${A.length} loja${A.length > 1 ? 's' : ''} antecipada${A.length > 1 ? 's' : ''} (expedida${A.length > 1 ? 's' : ''} em ${dias})${q ? ` · ${nf(Math.round(q))} peças separadas` : ''}</span>`; })()}</div>`;
+    return `<span class="cv-an">↑ ${A.length} loja${A.length > 1 ? 's' : ''} antecipada${A.length > 1 ? 's' : ''} (expedida${A.length > 1 ? 's' : ''} em ${dias})${q ? ` · ${nf(Math.round(q))} peças separadas antes do dia` : ''}</span>`; })()}</div>`;
   $('curve').innerHTML = `<div class="curve">${g}</div>`;
 }
 
