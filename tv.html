@@ -520,6 +520,7 @@ body.tv .section h2{font-size:clamp(14px,1.05vw,19px)}
     <div class="exports">
       <button id="bImp" type="button" title="Carregar a base atualizada (.xlsx com as abas Ciclo do Pedido e Operação CD)">⤒ Importar Excel</button>
       <input type="file" id="fImp" accept=".xlsx,.xlsm" hidden>
+      <button id="bAuto" type="button" hidden title="Atualização automática: o painel relê o arquivo Excel sempre que ele for salvo de novo e publica para a TV">⟳ Automático</button>
       <button id="bPub" type="button" hidden title="Enviar a base importada para o site: a TV atualiza sozinha em 1 a 2 minutos">⇪ Publicar</button>
       <button id="bInfo" type="button" class="iconbtn" title="Informações da base importada" aria-label="Informações da base" aria-expanded="false">ⓘ</button>
       <button id="bTv" type="button" class="iconbtn" title="Tela cheia com as principais informações (tecla F)" aria-label="Tela cheia"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg><span>Tela cheia</span></button>
@@ -2566,6 +2567,46 @@ $('bImp2').onclick = () => $('fImp').click();
 $('bInfo').onclick = () => { const o = $('srcBar').classList.toggle('open'); $('bInfo').setAttribute('aria-expanded', o); };
 $('fImp').onchange = e => { const f = e.target.files[0]; e.target.value = ''; runImport(f); };
 $('mImpClose').onclick = () => modal(false);
+
+/* ---------- atualização automática: relê o Excel quando ele é salvo de novo (o script do Windows atualiza e salva a cada 1 h) ---------- */
+const AUTO = {h:null, on:false, last:0, seen:0, t:null, busy:false};
+const idb = (op, v) => new Promise(res => { try { const q = indexedDB.open('acp-auto', 1); q.onupgradeneeded = () => q.result.createObjectStore('k');
+  q.onsuccess = () => { const tx = q.result.transaction('k', op === 'get' ? 'readonly' : 'readwrite'), st = tx.objectStore('k');
+    const r = op === 'get' ? st.get('h') : op === 'del' ? st.delete('h') : st.put(v, 'h'); r.onsuccess = () => res(r.result); r.onerror = () => res(null); }; q.onerror = () => res(null); } catch(e) { res(null); } });
+const autoTxt = () => { const b = $('bAuto'); if (!b) return;
+  b.classList.toggle('primary', AUTO.on);
+  b.textContent = AUTO.on ? '⟳ Automático: ligado' : AUTO.h ? '▶ Retomar automático' : '⟳ Automático';
+  b.title = AUTO.on ? `Lendo ${AUTO.h.name} sempre que ele for salvo de novo (verifica a cada 2 min)${AUTO.last ? ' · arquivo lido salvo às ' + new Date(AUTO.last).toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'}) : ''}. Clique para desligar.`
+    : AUTO.h ? `Clique para retomar a leitura automática de ${AUTO.h.name}` : 'Atualização automática: escolha o arquivo Excel uma vez; o painel relê sempre que ele for salvo de novo e publica para a TV'; };
+async function autoTick(){
+  if (!AUTO.on || AUTO.busy || !AUTO.h) return;
+  try {
+    const f = await AUTO.h.getFile(), m = f.lastModified;
+    if (m <= AUTO.last) return;
+    if (Date.now() - m < 90000) return; // espera o Excel terminar de salvar (1 min e meio sem mudança)
+    AUTO.busy = true; await runImport(f); AUTO.last = m; try { localStorage.setItem('acp-auto-last', String(m)); } catch(e) {}
+  } catch(e) { console.warn('automático:', e); }
+  finally { AUTO.busy = false; autoTxt(); }
+}
+async function autoStart(h, ask){
+  if (!h) return false;
+  try { let p = await h.queryPermission({mode:'read'}); if (p !== 'granted' && ask) p = await h.requestPermission({mode:'read'}); if (p !== 'granted') { AUTO.h = h; AUTO.on = false; autoTxt(); return false; } } catch(e) { return false; }
+  AUTO.h = h; AUTO.on = true; try { AUTO.last = +localStorage.getItem('acp-auto-last') || 0; } catch(e) {}
+  clearInterval(AUTO.t); AUTO.t = setInterval(autoTick, 120000); autoTxt(); autoTick(); return true;
+}
+if (GH && !TV_ONLY && 'showOpenFilePicker' in window) {
+  $('bAuto').hidden = false; autoTxt();
+  idb('get').then(h => { if (h) autoStart(h, false); });
+  $('bAuto').onclick = async () => {
+    if (AUTO.on) { if (confirm('Desligar a atualização automática?')) { AUTO.on = false; clearInterval(AUTO.t); autoTxt(); } return; }
+    if (AUTO.h && await autoStart(AUTO.h, true)) { toast('Atualização automática retomada.'); return; }
+    try {
+      const [h] = await showOpenFilePicker({types:[{description:'Base do painel (Excel)', accept:{'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet':['.xlsx', '.xlsm']}}], multiple:false});
+      await idb('put', h); try { localStorage.removeItem('acp-auto-last'); } catch(e) {}
+      if (await autoStart(h, true)) toast(`Automático ligado: o painel relê ${h.name} sempre que ele for salvo e publica para a TV.`);
+    } catch(e) { if (e && e.name !== 'AbortError') toast('Não foi possível ligar o automático: ' + (e.message || e)); }
+  };
+}
 let dragN = 0;
 addEventListener('dragenter', e => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) { dragN++; $('drop').classList.add('on'); } });
 addEventListener('dragleave', () => { if (--dragN <= 0) { dragN = 0; $('drop').classList.remove('on'); } });
