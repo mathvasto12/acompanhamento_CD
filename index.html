@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Acompanhamento de Pedido</title>
+<title>Acompanhamento de Plano Loja</title>
 <script>
 const THEME_KEY = /*__TV__*/false ? 'acp-tema-tv2' : 'acp-tema2'; // modo escuro é o principal
 try { const t = localStorage.getItem(THEME_KEY); document.documentElement.dataset.theme = t === 'light' ? 'light' : 'dark'; } catch(e) { document.documentElement.dataset.theme = 'dark'; }
@@ -509,12 +509,12 @@ body.tv .section h2{font-size:clamp(14px,1.05vw,19px)}
 </head>
 <body>
 <div class="credit">Website created by Pinto, Matheus.</div>
-<div class="brandbar"><div class="brand" id="brand"></div><div class="right"><div class="crumb">Operações › <b>Acompanhamento de Pedido</b></div><button type="button" class="theme" id="bAp" aria-label="Aparência: logo e cores"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Aparência</span></button><button type="button" class="theme" id="bTheme" aria-label="Alternar tema claro/escuro"></button></div></div>
+<div class="brandbar"><div class="brand" id="brand"></div><div class="right"><div class="crumb">Operações › <b>Acompanhamento de Plano Loja</b></div><button type="button" class="theme" id="bAp" aria-label="Aparência: logo e cores"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Aparência</span></button><button type="button" class="theme" id="bTheme" aria-label="Alternar tema claro/escuro"></button></div></div>
 <div class="wrap">
   <header>
     <div>
       <div class="eb">Centro de distribuição · Outbound</div>
-      <h1>Acompanhamento de Pedido <span class="v2tag" id="v2tag" hidden>V2 · piloto</span></h1>
+      <h1>Acompanhamento de Plano Loja <span class="v2tag" id="v2tag" hidden>V2 · piloto</span></h1>
 
     </div>
     <div class="exports">
@@ -560,7 +560,7 @@ body.tv .section h2{font-size:clamp(14px,1.05vw,19px)}
   </div>
   <div id="board">
     <div class="tvbar" id="tvBar">
-      <div class="tvt"><span class="tvlogo" id="tvLogo">⬡</span><div><div class="tvh">Acompanhamento de Pedido</div><div class="tvs" id="tvSub"></div></div></div>
+      <div class="tvt"><span class="tvlogo" id="tvLogo">⬡</span><div><div class="tvh">Acompanhamento de Plano Loja</div><div class="tvs" id="tvSub"></div></div></div>
       <div class="tvpan"><button type="button" class="arrow" id="tvpPrev" aria-label="Painel anterior">‹</button><div class="tvpt"><b id="tvpTitle"></b><span class="tvdots" id="tvDots"></span></div><button type="button" class="arrow" id="tvpNext" aria-label="Próximo painel">›</button><button type="button" class="iconbtn tvpause" id="tvPause" title="Pausar / continuar (barra de espaço)"></button></div>
       <div class="tvr">
         <button type="button" class="arrow" id="tvPrev" aria-label="Dia anterior">◀</button>
@@ -1316,7 +1316,7 @@ async function snapInner(h2c, title, scale, noHead){
   board.style.cssText = 'width:1240px;padding:16px;background:#f4f6f9';
   const head = document.createElement('div');
   head.className = 'rephead';
-  head.innerHTML = `<div style="background:${apCol('navy')};color:#fff;margin:-16px -16px 14px;padding:10px 16px;font:800 12px Manrope,sans-serif;letter-spacing:2px;display:flex;align-items:center;gap:12px;min-height:44px">${lightLogo() ? `<img src="${lightLogo().src}" style="height:28px;${lightBg() ? 'background:#fff;border-radius:5px;padding:3px 7px;' : ''}">` : '⬡'}<span style="${lightLogo() ? 'border-left:1px solid rgba(255,255,255,.3);padding-left:12px;font-size:11px;' : ''}">${esc(brandName() || 'OUTBOUND PERFORMANCE')}</span></div><div style="font:800 24px Manrope,sans-serif;letter-spacing:-.5px;color:#1b3047;margin-bottom:2px">Acompanhamento de Pedido · ${esc(title || (dayLabel(DAYS[iDay]) + (wave ? ' · onda ' + wave : '')))}</div><div style="font:13px DM Sans,sans-serif;color:#738297;margin-bottom:12px">CD Outbound · atendimento vs planejado${EXCL.size ? ' · ' + EXCL.size + ' loja(s) desconsiderada(s): ' + esc([...EXCL].sort((a,b)=>a-b).join(', ')) : ''}</div>`;
+  head.innerHTML = `<div style="background:${apCol('navy')};color:#fff;margin:-16px -16px 14px;padding:10px 16px;font:800 12px Manrope,sans-serif;letter-spacing:2px;display:flex;align-items:center;gap:12px;min-height:44px">${lightLogo() ? `<img src="${lightLogo().src}" style="height:28px;${lightBg() ? 'background:#fff;border-radius:5px;padding:3px 7px;' : ''}">` : '⬡'}<span style="${lightLogo() ? 'border-left:1px solid rgba(255,255,255,.3);padding-left:12px;font-size:11px;' : ''}">${esc(brandName() || 'OUTBOUND PERFORMANCE')}</span></div><div style="font:800 24px Manrope,sans-serif;letter-spacing:-.5px;color:#1b3047;margin-bottom:2px">Acompanhamento de Plano Loja · ${esc(title || (dayLabel(DAYS[iDay]) + (wave ? ' · onda ' + wave : '')))}</div><div style="font:13px DM Sans,sans-serif;color:#738297;margin-bottom:12px">CD Outbound · atendimento vs planejado${EXCL.size ? ' · ' + EXCL.size + ' loja(s) desconsiderada(s): ' + esc([...EXCL].sort((a,b)=>a-b).join(', ')) : ''}</div>`;
   if (!noHead) board.prepend(head);
   board.querySelectorAll('.scroll').forEach(s => { s.dataset.mh = s.style.maxHeight; s.style.maxHeight = 'none'; });
   try { return await h2c(board, {scale:scale || 2, backgroundColor:'#f4f6f9', windowWidth:1300}); }
@@ -1467,7 +1467,7 @@ $('kpiGo').onclick = async () => {
   const rowOf = {}; K.forEach(([l, k], j) => { if (!k.startsWith('=')) rowOf[k] = 7 + j; });
   const cols = [{w:44}, {w:11}], head = [[], [], [], [], [], []], body = K.map(([l]) => [{v:l, s:'lbl'}, null]);
   head[0][0] = {v:'KPIs semanais · Outbound', s:'title'};
-  head[1][0] = {v:`Acompanhamento de Pedido · base ${DATA.src && DATA.src.name || ''} · última expedição ${DATA.lastShip}${EXCL.size ? ` · ${EXCL.size} loja(s) desconsiderada(s)` : ''}`, s:'note'};
+  head[1][0] = {v:`Acompanhamento de Plano Loja · base ${DATA.src && DATA.src.name || ''} · última expedição ${DATA.lastShip}${EXCL.size ? ` · ${EXCL.size} loja(s) desconsiderada(s)` : ''}`, s:'note'};
   head[2][0] = {v:'KPI', s:'wh'}; head[3][0] = {v:'', s:'wh'}; head[4][0] = {v:'', s:'wh'}; head[5][0] = {v:'', s:'wh'};
   head[2][1] = {v:'Acumulado', s:'wh'}; head[3][1] = {v:'', s:'wh'}; head[4][1] = {v:'', s:'wh'}; head[5][1] = {v:'', s:'wh'};
   const sums = {}; const wkCols = [];
@@ -1714,7 +1714,7 @@ $('wrGo').onclick = async () => {
         s.addImage({data:c.toDataURL('image/png'), x:RX + (RW - iw) / 2, y:2.5, w:iw, h:ih});
         s.addImage({data:lg.toDataURL('image/png'), x:RX + (RW - lw) / 2, y:2.5 + ih + .05, w:lw, h:lh});
       }
-      s.addText(`Fonte: Acompanhamento de Pedido · ${per} (${dm(w.ws)}–${dm(addDays(w.ws, 6))}) · última expedição ${DATA.lastShip} · produção = peças separadas no dia (pedidos do plano e fora do plano)${shipDaysTxt.length ? `; ${shipDaysTxt.join(', ')}: sem separação registrada, mostra as peças das lojas expedidas no dia` : ''}${EXCL.size ? ` · ${EXCL.size} loja(s) desconsiderada(s)` : ''}${xo ? ` · ${xo} pedido(s) extra(s) desconsiderado(s)` : ''}${idx.some(i => DAYS[i].today) ? ' · * dia em andamento' : ''}. Meta de lojas: seg a qui 36 · sex 32.`,
+      s.addText(`Fonte: Acompanhamento de Plano Loja · ${per} (${dm(w.ws)}–${dm(addDays(w.ws, 6))}) · última expedição ${DATA.lastShip} · produção = peças separadas no dia (pedidos do plano e fora do plano)${shipDaysTxt.length ? `; ${shipDaysTxt.join(', ')}: sem separação registrada, mostra as peças das lojas expedidas no dia` : ''}${EXCL.size ? ` · ${EXCL.size} loja(s) desconsiderada(s)` : ''}${xo ? ` · ${xo} pedido(s) extra(s) desconsiderado(s)` : ''}${idx.some(i => DAYS[i].today) ? ' · * dia em andamento' : ''}. Meta de lojas: seg a qui 36 · sex 32.`,
         {x:LX, y:6.36, w:12.43, h:.22, fontFace:FONT, fontSize:8.5, color:INK2, margin:0, isTextBox:true});
       s.addText([{text:'Key takeaway: ', options:{bold:true, color:ORANGE}}, {text:kt, options:{color:'262626'}}], {x:LX, y:6.72, w:9.85, h:.55, fontFace:FONT, fontSize:11.5, valign:'top', margin:0, isTextBox:true});
       if (LG) { const lh = .34, lw = Math.min(2.4, lh * LG.w / LG.h); s.addImage({data:LG.src.replace(/^data:/, ''), x:12.88 - lw, y:6.78, w:lw, h:lh}); }
@@ -1737,7 +1737,7 @@ $('wrGo').onclick = async () => {
         t.addText(v, {x:x + .13, y:y + .27, w:w - .2, h:.34, fontFace:FONT, fontSize:19, bold:true, color:col || INK, margin:0, isTextBox:true});
         if (sub) t.addText(sub, {x:x + .13, y:y + .6, w:w - .2, h:.2, fontFace:FONT, fontSize:8.5, color:INK2, margin:0, isTextBox:true});
       };
-      const fonteBase = `Fonte: Acompanhamento de Pedido · ${per} (${dm(w.ws)}–${dm(addDays(w.ws, 6))}) · última expedição ${DATA.lastShip}${EXCL.size ? ` · ${EXCL.size} loja(s) desconsiderada(s)` : ''}${xo ? ` · ${xo} pedido(s) extra(s) desconsiderado(s)` : ''}${idx.some(i => DAYS[i].today) ? ' · * dia em andamento' : ''}`;
+      const fonteBase = `Fonte: Acompanhamento de Plano Loja · ${per} (${dm(w.ws)}–${dm(addDays(w.ws, 6))}) · última expedição ${DATA.lastShip}${EXCL.size ? ` · ${EXCL.size} loja(s) desconsiderada(s)` : ''}${xo ? ` · ${xo} pedido(s) extra(s) desconsiderado(s)` : ''}${idx.some(i => DAYS[i].today) ? ' · * dia em andamento' : ''}`;
       const FW = 12.43, c4 = (FW - .45) / 4;
       // Indicadores de performance (mesmo formato do Painel Geral): períodos e semanas do período fiscal
       { const s0 = pptx.addSlide(); s0.background = {color:'FFFFFF'}; head(s0, 'Outbound – Indicadores de performance');
@@ -1954,7 +1954,7 @@ async function repRun(fmt){
       const cv = pptx.addSlide(); cv.background = {color:NAVY};
       if (LG) { const lh = .6, lw = Math.min(5, lh * LG.w / LG.h); cv.addImage({data:LG.src.replace(/^data:/, ''), x:.8, y:.8, w:lw, h:lh}); }
       cv.addShape(pptx.ShapeType.rect, {x:.8, y:2.75, w:.1, h:1.1, fill:{color:ACC}, line:{color:ACC}});
-      cv.addText('Acompanhamento de Pedido', {x:1.05, y:2.6, w:11, h:.8, fontFace:FONT, fontSize:36, bold:true, color:'FFFFFF'});
+      cv.addText('Acompanhamento de Plano Loja', {x:1.05, y:2.6, w:11, h:.8, fontFace:FONT, fontSize:36, bold:true, color:'FFFFFF'});
       cv.addText(`Relatório · ${sel.length === 1 ? dayLabel(DAYS[sel[0]]) : `${sel.length} dias, de ${dmy(DAYS[sel[0]].d)} a ${dmy(DAYS[sel[sel.length-1]].d)}`}`, {x:1.05, y:3.3, w:11, h:.5, fontFace:FONT, fontSize:18, color:'D7DEE6'});
       cv.addText(sel.map(i => dayLabel(DAYS[i])).join('  ·  '), {x:1.05, y:4.2, w:11.4, h:1.6, fontFace:FONT, fontSize:12, color:'B8C3CF', valign:'top'});
       cv.addText(`Base: ${DATA.src && DATA.src.name || ''} · última expedição ${DATA.lastShip}${EXCL.size ? ` · ${EXCL.size} loja(s) desconsiderada(s)` : ''}`, {x:1.05, y:6.7, w:11.4, h:.35, fontFace:FONT, fontSize:10, color:'98A6B5'});
@@ -2018,7 +2018,7 @@ $('bPpt').onclick = e => busy(e.currentTarget, async () => {
   const foot = s => s.addText('Fonte: Ciclo do Pedido / Operação CD (Acompanhamento_Plano.xlsx) e CRONOGRAMA.xlsx', {x:.5, y:7.05, w:12.3, h:.3, fontFace:FONT, fontSize:9, color:MUT});
 
   // slide 1: por onda + resumo
-  const s1 = pptx.addSlide(); title(s1, 'Acompanhamento de Pedido · atendimento por onda', sub);
+  const s1 = pptx.addSlide(); title(s1, 'Acompanhamento de Plano Loja · atendimento por onda', sub);
   const wl = [1,2,3,4].map(w => `Onda ${w} · ${WAVES[w]}`);
   const wp = [1,2,3,4].map(w => d.stores.filter(s => s.o === w).length);
   const we = [1,2,3,4].map(w => d.stores.filter(s => s.o === w && s.st === 'exp').length);
