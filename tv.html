@@ -64,6 +64,12 @@ h1,h2,h3{font-family:Manrope,"DM Sans",system-ui,sans-serif}
 .credit{position:sticky;top:0;z-index:900;background:#000;color:#d0d0d0;text-align:center;font:500 12px/1 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:6px 10px;letter-spacing:.2px;border-bottom:1px solid #1c1c1c}
 body.tv .credit{position:fixed;top:auto;bottom:0;left:0;right:0;border-bottom:0;border-top:1px solid #1c1c1c;padding:4px 10px;font-size:11px}
 @media print{.credit{display:none}}
+.updst{position:fixed;right:12px;bottom:12px;z-index:950;display:flex;align-items:center;gap:7px;background:rgba(0,0,0,.82);color:#e8e8e8;font:500 12px/1.2 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:6px 10px;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.25);pointer-events:auto}
+.updst i{width:8px;height:8px;border-radius:50%;background:#3fb950;flex:none}
+.updst.old i{background:#f0b400} .updst.old{color:#ffd56b}
+.updst b{color:#fff;font-weight:700}
+body.tv .updst{bottom:30px;font-size:14px;padding:7px 12px}
+@media print{.updst{display:none}}
 .brandbar{background:var(--navy);color:#fff;padding:0 24px;height:48px;display:flex;align-items:center;justify-content:space-between}
 .brandbar .brand{display:flex;gap:10px;align-items:center;font:800 13px Manrope,sans-serif;letter-spacing:2px;line-height:1.1}
 .brandbar .brand small{display:block;font-size:8.5px;letter-spacing:3px;color:var(--brand-mut);font-weight:700}
@@ -509,6 +515,7 @@ body.tv .section h2{font-size:clamp(14px,1.05vw,19px)}
 </head>
 <body>
 <div class="credit">Website created by Pinto, Matheus.</div>
+<div class="updst" id="updSt" hidden><i></i><span id="updTx"></span></div>
 <div class="brandbar"><div class="brand" id="brand"></div><div class="right"><div class="crumb">Operações › <b>Acompanhamento de Plano Loja</b></div><button type="button" class="theme" id="bAp" aria-label="Aparência: logo e cores"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Aparência</span></button><button type="button" class="theme" id="bTheme" aria-label="Alternar tema claro/escuro"></button></div></div>
 <div class="wrap">
   <header>
@@ -2498,7 +2505,7 @@ async function importWorkbook(file, progress){
   const hasQty = Object.values(agg).some(a => a[2] > 0);
   const L = res.lastShip;
   return {...DATA, ...(newPlan ? {plan:newPlan} : {}), newPlan:!!newPlan, planStale:false, days:res.days, refIso, inv, fr, lastShip:`${L.slice(8,10)}/${L.slice(5,7)}/${L.slice(0,4)} ${hm(L)}`,
-    src:{hasQty, hasCons:!!shCS && !csIsInv, hasInv:!!inv, consRows, cancelled, name:file.name, at:new Date().toLocaleString('pt-BR', {dateStyle:'short', timeStyle:'short'}), orders:oh.length, lines, hasOps:!!shOT,
+    src:{hasQty, hasCons:!!shCS && !csIsInv, hasInv:!!inv, consRows, cancelled, name:file.name, at:new Date().toLocaleString('pt-BR', {dateStyle:'short', timeStyle:'short'}), atMs:Date.now(), orders:oh.length, lines, hasOps:!!shOT,
       opsMax:opsMax ? toIso(opsMax) : null, openOrd, openNoLines, hasFR:!!fr, frOut}};
 }
 
@@ -2530,7 +2537,7 @@ function renderSrc(){
   const r = $('bReset'); if (r) r.onclick = () => { try { localStorage.removeItem(STORE_KEY); } catch(e) {} applyData(BASE); toast('Base original restaurada.'); };
 }
 function applyData(D){
-  DATA = D; rebuildDays(); iDay = lastReal(); PIN_D = null; fillDays(); render(); renderExcl(); renderXtra();
+  DATA = D; rebuildDays(); iDay = lastReal(); PIN_D = null; fillDays(); render(); renderExcl(); renderXtra(); updStamp();
 }
 function modal(on){ $('mImp').classList.toggle('on', on); }
 async function runImport(file){
@@ -3141,6 +3148,25 @@ rebuildDays(); iDay = lastReal();
 if (PILOT) { $('v2tag').hidden = false; document.title += ' · V2'; $('pubFile').textContent = 'data_v2.json'; $('pubTv').textContent = 'tv_v2.html'; }
 initControls(); render(); renderExcl(); renderXtra(); showTab(TV_ONLY ? 'painel' : location.hash.slice(1));
 
+/* ---------- canto da tela: horário da última atualização da base ---------- */
+function updStamp(){
+  const box = $('updSt'); if (!box) return;
+  const s = (DATA && DATA.src) || {};
+  let ms = s.atMs || null;
+  if (!ms && s.at) { const m = String(s.at).match(/(\d{2})\/(\d{2})\/(\d{2,4}),?\s+(\d{2}):(\d{2})/); if (m) { const y = +m[3] < 100 ? 2000 + +m[3] : +m[3]; ms = new Date(y, m[2] - 1, m[1], m[4], m[5]).getTime(); } }
+  if (!ms) { box.hidden = true; return; }
+  const dt = new Date(ms), now = new Date(), p2 = n => String(n).padStart(2, '0');
+  const hora = `${p2(dt.getHours())}:${p2(dt.getMinutes())}`;
+  const dia = dt.toDateString() === now.toDateString() ? 'hoje' : `${p2(dt.getDate())}/${p2(dt.getMonth() + 1)}`;
+  const min = (now - dt) / 60000, hm = now.getHours() * 60 + now.getMinutes();
+  const old = min > 75 && hm >= 8 * 60 + 45 && hm <= 17 * 60 + 45; // no horário das atualizações (08:30–17:00), mais de 1h15 sem atualizar
+  $('updTx').innerHTML = `Última atualização: <b>${dia} ${hora}</b>`;
+  box.classList.toggle('old', old);
+  box.title = (old ? 'Atenção: a base não é atualizada há mais de 1 hora. ' : '') + `Base importada ${dt.toLocaleString('pt-BR', {dateStyle:'short', timeStyle:'short'})}` + (DATA.lastShip ? ` · última expedição ${DATA.lastShip}` : '');
+  box.hidden = false;
+}
+updStamp(); setInterval(updStamp, 20000);
+
 /* ---------- site (GitHub Pages): publicar e ler data.json ---------- */
 const PUB_KEY = 'acp-gh-pub';
 function pubCfg(){ try { return JSON.parse(localStorage.getItem(PUB_KEY) || '{}') || {}; } catch(e) { return {}; } }
@@ -3174,7 +3200,7 @@ function pubApply(P){
   if (TV_ONLY) { EXCL = new Set((P.excl || []).map(Number)); EXX = {all:!!(P.exx && P.exx.all), keys:new Set((P.exx && P.exx.keys) || [])}; }
 
   DATA = {...BASE, ...P.data, plan:BASE.plan, waves:BASE.waves}; PUB_AT = P.pub;
-  rebuildDays(); { const k = PIN_D ? DAYS.findIndex(d => d.d === PIN_D) : -1; iDay = k >= 0 ? k : lastReal(); } fillDays(); initWaveChips(); render(); renderExcl(); renderXtra();
+  rebuildDays(); { const k = PIN_D ? DAYS.findIndex(d => d.d === PIN_D) : -1; iDay = k >= 0 ? k : lastReal(); } fillDays(); initWaveChips(); render(); renderExcl(); renderXtra(); updStamp();
   return true;
 }
 async function pubFetch(){
